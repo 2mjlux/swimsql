@@ -3,8 +3,9 @@
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
 import sqlite3
-import pycountry
 from pathlib import Path
+
+from countries import COUNTRIES
 
 # DB_PATH = Path.home() / ".swimsql" / "swimsql.db"  # module-level constant
 
@@ -218,13 +219,15 @@ def _seed_pools(conn):
 
 def _seed_countries(conn):
     """
-    Seed the countries table with the ISO alpha-3 list.
+    Seed the countries table with names and ISO alpha-3 codes from SwimSQL's
+    own country list (countries.py). The World Aquatics codes in that list are
+    not stored yet (see #4).
     """
     if conn.execute("SELECT COUNT(*) FROM countries").fetchone()[0] > 0:
         return  # already seeded
     conn.executemany(
         "INSERT INTO countries (name, code) VALUES (?, ?)",
-        [(c.name, c.alpha_3) for c in pycountry.countries],
+        [(name, iso_code) for name, iso_code, _wa_code in COUNTRIES],
     )
 
 
