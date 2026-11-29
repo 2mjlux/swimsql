@@ -29,6 +29,7 @@ SwimSQL follows a strict separation of responsibilities across its modules:
 | Module | Responsibility |
 |---|---|
 | `db.py` | All database interaction: SQL queries, inserts, updates, deletes, schema creation, seeding |
+| `countries.py` | SwimSQL's own country list (name, ISO 3166-1 alpha-3 code, World Aquatics code), used by `db.py` to seed the countries table |
 | `cli.py` | All user interaction: menus, prompts, input validation |
 | `export.py` | Export of results to ODS and XLSX formats |
 | `swimsql.py` | Entry point: launches the application |
@@ -40,6 +41,8 @@ The modules communicate in a strict hierarchy:
 swimsql.py
     │
     └── cli.py ──────────────────── db.py ── swimsql.db
+            │                         │
+            │                         ├── countries.py
             │                         │
             └────── export.py ────────┘
                          │
@@ -100,7 +103,7 @@ SwimSQL uses a local SQLite database with the following structure:
 
 | Table | Description |
 |---|---|
-| `countries` | Reference table of countries (ISO 3166-1 alpha-3 codes) |
+| `countries` | Reference table of countries (ISO 3166-1 alpha-3 codes), seeded from `countries.py` |
 | `clubs` | Swimming clubs, linked to a country |
 | `swimmers` | Swimmers (first, middle, last name), linked to a club and a nationality |
 | `pools` | Pool types (length and unit: metres or yards) |
@@ -190,7 +193,7 @@ Each test runs against its own temporary database, so tests never touch real dat
 
 ### Coverage
 
-61 automated tests covering 100% of `db.py` statements.
+62 automated tests covering 100% of `db.py` statements.
 
 `cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards.
 
