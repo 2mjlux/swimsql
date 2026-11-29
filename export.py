@@ -4,7 +4,6 @@
 
 
 import db
-from pathlib import Path
 from odf.opendocument import OpenDocumentSpreadsheet
 from odf.table import Table, TableRow, TableCell
 from odf.text import P
