@@ -89,7 +89,14 @@ def test_pools_metres_seeded(test_db):
 
 def test_countries_seeded(test_db):
     countries = db.list_countries()
-    assert len(countries) > 0
+    assert len(countries) == 249
+
+
+def test_countries_seeded_with_iso_code(test_db):
+    countries = db.list_countries()
+    germany = [c for c in countries if c["name"] == "Germany"]
+    assert len(germany) == 1
+    assert germany[0]["code"] == "DEU"
 
 
 def test_disciplines_metres_seeded(test_db):
