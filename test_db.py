@@ -5,7 +5,9 @@
 # SwimSQL test suite
 # Run with: pytest test_db.py -v
 
+import hashlib
 import pytest
+import sqlite3
 import tempfile
 from pathlib import Path
 import db
@@ -1066,3 +1068,22 @@ def test_init_db_is_idempotent(test_db):
     assert len(db.list_countries()) == countries
     assert len(db.list_disciplines_metres()) == metres
     assert len(db.list_disciplines_yards()) == yards
+
+
+# --- Schema version (#3) ---
+
+def test_new_database_has_current_schema_version(test_db):
+    assert db.get_schema_version(db.DB_PATH) == db.SCHEMA_VERSION
+
+
+def test_newer_database_is_refused_unchanged(test_db):
+    # Stamp the database as one version newer than this code knows.
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
+    conn.commit()
+    conn.close()
+    before = hashlib.sha256(db.DB_PATH.read_bytes()).hexdigest()
+    with pytest.raises(db.DatabaseTooNewError):
+        db.init_db()
+    after = hashlib.sha256(db.DB_PATH.read_bytes()).hexdigest()
+    assert after == before

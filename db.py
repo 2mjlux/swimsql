@@ -11,8 +11,31 @@ from countries import COUNTRIES
 
 DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
+# Shape of the database this code expects (#3). Stored in the file as SQLite's
+# user_version; 0 means a database from v1.1.0 or earlier, which never set it.
+SCHEMA_VERSION = 0
+
+
+class DatabaseTooNewError(Exception):
+    """The database was created by a newer version of SwimSQL."""
+
 
 # Setup
+def get_schema_version(path):
+    """
+    Return the schema version stored in the database file at path.
+    Opens the file read-only, so this check itself can never write to it.
+    Returns 0 for a missing file (there is nothing to refuse).
+    """
+    if not Path(path).exists():
+        return 0
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        conn.close()
+
+
 def get_connection():
     """
     Open and return a configured connection to the SQLite database.
@@ -35,7 +58,13 @@ def init_db():
     """
     Create all tables if they do not exist.
     Seed reference data on first run.
+    Refuses a database from a newer version of SwimSQL before touching it.
     """
+    if get_schema_version(DB_PATH) > SCHEMA_VERSION:
+        raise DatabaseTooNewError(
+            "This database was created by a newer version of SwimSQL. "
+            "Please open it with that version or a later one."
+        )
     with get_connection() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS pools(
