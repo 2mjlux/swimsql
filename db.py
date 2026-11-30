@@ -2,7 +2,9 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
+import shutil
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 from countries import COUNTRIES
@@ -34,6 +36,17 @@ def get_schema_version(path):
         return conn.execute("PRAGMA user_version").fetchone()[0]
     finally:
         conn.close()
+
+
+def backup_database(folder):
+    """
+    Copy the database file into folder, under a timestamped name, and return
+    the path of the copy. Used before an upgrade (#3) and from the menu (#16).
+    """
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup_path = Path(folder) / f"{timestamp}_swimsql_backup.db"
+    shutil.copy2(DB_PATH, backup_path)
+    return backup_path
 
 
 def get_connection():

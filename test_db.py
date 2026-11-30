@@ -1091,3 +1091,14 @@ def test_newer_database_is_refused_unchanged(test_db):
         db.init_db()
     after = hashlib.sha256(db.DB_PATH.read_bytes()).hexdigest()
     assert after == before
+
+
+# --- Backup (#3, #16) ---
+
+def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
+    original = db.DB_PATH.read_bytes()
+    backup_path = db.backup_database(tmp_path)
+    assert backup_path.parent == tmp_path
+    assert backup_path.name.endswith("_swimsql_backup.db")
+    assert backup_path.read_bytes() == original
+    assert db.DB_PATH.read_bytes() == original
