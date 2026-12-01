@@ -59,6 +59,10 @@ def test_cs_to_time_zero():
     assert db.cs_to_time(0) == "00.00"
 
 
+def test_cs_to_time_none():
+    assert db.cs_to_time(None) == ""
+
+
 def test_time_to_cs_seconds_only():
     assert db.time_to_cs("28.74") == 2874
 

@@ -431,8 +431,11 @@ def _seed_disciplines_yards(conn):
 def cs_to_time(cs):
     """
     Convert the performance time from centiseconds to minutes:seconds.hundredths of a
-    second (MM:SS.cc format).
+    second (MM:SS.cc format). An empty time (None), such as the leg time of a relay
+    entry with only a team time, becomes an empty text.
     """
+    if cs is None:
+        return ""
     minutes, remainder = divmod(cs, 6000)
     seconds, hundredths = divmod(remainder, 100)
     if minutes > 0:
