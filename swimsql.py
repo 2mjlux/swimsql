@@ -59,8 +59,17 @@ def main():
     os.system("clear")
     if "dev" in db.DB_PATH.name:
         print(f"  *** DEVELOPMENT DATABASE: {db.DB_PATH} ***\n")
-    db.init_db()
+    try:
+        backup_path = db.init_db()
+    except db.DatabaseTooNewError as error:
+        print(f"  {error}")
+        print(f"  Database: {db.DB_PATH}\n")
+        input("  Press Enter to exit...")
+        return
     print(WELCOME)
+    if backup_path is not None:
+        print("  Your database was upgraded for this version of SwimSQL.")
+        print(f"  A backup of the previous database was saved as:\n  {backup_path}\n")
     input("  Press Enter to continue...")
     os.system("clear")  # clear again before showing menu
 
