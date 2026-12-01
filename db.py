@@ -260,40 +260,6 @@ def init_db():
                     REFERENCES disciplines_yards(id)
              );
 
-            -- relay_legs_metres and relay_legs_yards are implemented in v2
-            -- see README known limitations section
-            -- CREATE TABLE IF NOT EXISTS relay_legs_metres(
-                -- id INTEGER PRIMARY KEY,
-                -- performance_metres_id INTEGER NOT NULL, -- time of team
-                -- swimmer_id INTEGER NOT NULL,
-                -- leg_number INTEGER NOT NULL,  -- 1=standing start, 2-4=flying start
-                -- stroke TEXT NOT NULL,
-                -- time_cs INTEGER NOT NULL,  -- time of individual swimmer's leg
-                -- is_mixed_mf INTEGER NOT NULL DEFAULT 0,    -- gender M/F
-                -- CONSTRAINT fk_relay_legs_metres_performances_metres
-                    -- FOREIGN KEY(performance_metres_id)
-                    -- REFERENCES performances_metres(id),
-                -- CONSTRAINT fk_relay_legs_metres_swimmer
-                    -- FOREIGN KEY(swimmer_id)
-                    -- REFERENCES swimmers(id)
-            -- );
-
-            -- CREATE TABLE IF NOT EXISTS relay_legs_yards(
-                -- id INTEGER PRIMARY KEY,
-                -- performance_yards_id INTEGER NOT NULL, -- time of team
-                -- swimmer_id INTEGER NOT NULL,
-                -- leg_number INTEGER NOT NULL,  -- 1=standing start, 2-4=flying start
-                -- stroke TEXT NOT NULL,
-                -- time_cs INTEGER NOT NULL,  -- time of individual swimmer's leg
-                -- is_mixed_mf INTEGER NOT NULL DEFAULT 0,    -- gender M/F
-                -- CONSTRAINT fk_relay_legs_yards_performances_yards
-                    -- FOREIGN KEY(performance_yards_id)
-                    -- REFERENCES performances_yards(id),
-                -- CONSTRAINT fk_relay_legs_yards_swimmer
-                    -- FOREIGN KEY(swimmer_id)
-                    -- REFERENCES swimmers(id)
-            -- );
-
         """)
         if is_existing:
             _upgrade(conn, stored_version)
