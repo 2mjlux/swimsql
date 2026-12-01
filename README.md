@@ -119,6 +119,16 @@ SwimSQL uses a local SQLite database with the following structure:
 - Metres and yards events are stored in separate tables as they represent different measurement systems with different standard distances.
 - Individual relay leg times are recorded directly in `performances_metres` and `performances_yards` with `is_relay_leg`, `leg_number` and `is_mixed_mf` fields. Relay legs are displayed with the leg number (and possibly `mixed` for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
 
+### Schema version and upgrades
+
+The database records the version of its structure in SQLite's built-in `user_version` field. Databases created by v1.1.0 or earlier have version 0. At every start, `init_db()` compares the stored version with `SCHEMA_VERSION` in `db.py`:
+
+- **Same version:** nothing to do.
+- **Older database:** SwimSQL first copies it to a backup in the same folder, then runs the missing upgrade steps (`UPGRADE_STEPS`) in order. Each step and its new version number are committed together, so a failed step leaves the database at its last completed version. The welcome screen shows where the backup was saved.
+- **Newer database** (created by a later version of SwimSQL): SwimSQL refuses to open it, changes nothing, and exits with a message.
+
+A new database is created directly in the current structure and needs no upgrade.
+
 ### Relationships (diagram)
 
 ```
@@ -176,6 +186,9 @@ SwimSQL uses pytest for automated testing of the database layer (`db.py`), which
 - **Time conversion** - `cs_to_time()` and `time_to_cs()` including edge cases (zero, invalid format, invalid centiseconds, None input)
 - **Database seeding** - pools, countries, metres and yards disciplines
 - **Repeated initialisation** - running `init_db()` on an existing database adds nothing, as happens on every launch after the first
+- **Schema version** - a new database gets the current version; a missing file reads as version 0; a database from a newer version is refused and left byte for byte unchanged
+- **Upgrades** - a v1.1.0-shaped database is backed up and upgraded with its data intact; new and current databases get no backup; only the missing steps run, in order; a failing step is undone and the database keeps its last completed version
+- **Backup** - the copy is identical to the database, lands in the chosen folder and carries the database's name
 - **Create and read** - meets, clubs, swimmers, performances (metres and yards)
 - **Update** - every editable field of clubs, swimmers, meets and performances changed and read back, including empty fields given a value and performances moved to a different meet
 - **Delete** - each entry type removed; performance deletion tested with two rows to prove only the selected one is removed
@@ -193,7 +206,7 @@ Each test runs against its own temporary database, so tests never touch real dat
 
 ### Coverage
 
-62 automated tests covering 100% of `db.py` statements.
+72 automated tests covering 100% of `db.py` statements.
 
 `cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards.
 
@@ -316,6 +329,8 @@ cp ~/.swimsql/swimsql.db ~/.swimsql/$(date +%Y%m%d)-swimsql-backup.db
 ```
 
 This creates a dated copy, e.g. `20260903-swimsql-backup.db`. Back up after each data entry session, and always before deleting entries. Keep a copy outside your home directory (external drive, cloud storage).
+
+When a new version of SwimSQL changes the structure of the database, it makes a backup automatically before upgrading, in the same folder, e.g. `20261215_103000_swimsql_backup.db`, and tells you where it is. These backups are not deleted automatically.
 
 To restore a backup, close SwimSQL and copy it back:
 
