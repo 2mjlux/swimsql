@@ -15,7 +15,7 @@ DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
 # Shape of the database this code expects (#3). Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
-SCHEMA_VERSION = 0
+SCHEMA_VERSION = 1
 
 
 class DatabaseTooNewError(Exception):
@@ -49,6 +49,23 @@ def backup_database(folder):
     return backup_path
 
 
+def _has_tables(path):
+    """
+    Return True if the database file at path contains at least one table.
+    A missing or empty file is a new database: it has none. Read-only.
+    """
+    if not Path(path).exists():
+        return False
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+        ).fetchone()[0]
+        return count > 0
+    finally:
+        conn.close()
+
+
 def get_connection():
     """
     Open and return a configured connection to the SQLite database.
@@ -67,17 +84,57 @@ def get_connection():
     return conn
 
 
+# Upgrade steps (#3)
+def _upgrade_to_1(conn):
+    """
+    Version 0 (v1.1.0) to version 1: no change to tables or data. This step
+    only marks an existing database as versioned.
+    """
+
+
+# One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
+# from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
+# remove a released step: add a new one and raise SCHEMA_VERSION by one.
+# A step receives the open connection and must not commit or use
+# executescript() (which commits): _upgrade() commits each step as a whole.
+UPGRADE_STEPS = [_upgrade_to_1]
+
+
+def _upgrade(conn, stored_version):
+    """
+    Run the upgrade steps from stored_version up to SCHEMA_VERSION, in order.
+    Each step and its new version number are committed together: if a step
+    fails, its changes are undone and the database keeps its last version.
+    """
+    for version in range(stored_version + 1, SCHEMA_VERSION + 1):
+        conn.execute("BEGIN")
+        try:
+            UPGRADE_STEPS[version - 1](conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+
 def init_db():
     """
     Create all tables if they do not exist.
     Seed reference data on first run.
     Refuses a database from a newer version of SwimSQL before touching it.
+    Upgrades a database from an older version, after backing it up next to
+    the database. Returns the path of that backup, or None if none was made.
     """
-    if get_schema_version(DB_PATH) > SCHEMA_VERSION:
+    stored_version = get_schema_version(DB_PATH)
+    if stored_version > SCHEMA_VERSION:
         raise DatabaseTooNewError(
             "This database was created by a newer version of SwimSQL. "
             "Please open it with that version or a later one."
         )
+    is_existing = _has_tables(DB_PATH)
+    backup_path = None
+    if is_existing and stored_version < SCHEMA_VERSION:
+        backup_path = backup_database(DB_PATH.parent)
     with get_connection() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS pools(
@@ -235,10 +292,16 @@ def init_db():
             -- );
 
         """)
+        if is_existing:
+            _upgrade(conn, stored_version)
+        else:
+            # a new database is created in the current shape: no steps to run
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         _seed_pools(conn)
         _seed_countries(conn)
         _seed_disciplines_metres(conn)
         _seed_disciplines_yards(conn)
+    return backup_path
 
 
 # Seeding

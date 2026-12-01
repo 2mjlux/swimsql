@@ -1102,3 +1102,89 @@ def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
     assert backup_path.name.endswith("_swimsql_backup.db")
     assert backup_path.read_bytes() == original
     assert db.DB_PATH.read_bytes() == original
+
+
+# --- Upgrade (#3) ---
+
+def set_schema_version(version):
+    """Stamp the test database with a schema version, bypassing db.py."""
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(f"PRAGMA user_version = {version}")
+    conn.commit()
+    conn.close()
+
+
+@pytest.fixture
+def old_db(tmp_path, monkeypatch):
+    """
+    A database as v1.1.0 left it: tables, seeded data, one club, and schema
+    version 0. It lives in its own temporary folder, so backups made next to
+    it are easy to find.
+    """
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
+    db.init_db()
+    germany = [c for c in db.list_countries() if c["name"] == "Germany"][0]
+    db.add_club("SC Test", germany["id"])
+    set_schema_version(0)
+    return tmp_path
+
+
+def test_upgrade_steps_match_schema_version():
+    assert len(db.UPGRADE_STEPS) == db.SCHEMA_VERSION
+
+
+def test_new_database_gets_no_backup(tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
+    backup_path = db.init_db()
+    assert backup_path is None
+    assert [f.name for f in tmp_path.iterdir()] == ["swimsql.db"]
+
+
+def test_old_database_is_backed_up_and_upgraded(old_db):
+    before = db.DB_PATH.read_bytes()
+    backup_path = db.init_db()
+    assert backup_path.parent == old_db
+    assert backup_path.read_bytes() == before
+    assert db.get_schema_version(db.DB_PATH) == db.SCHEMA_VERSION
+    assert [c["name"] for c in db.list_clubs()] == ["SC Test"]
+    assert len(db.list_countries()) == 249
+
+
+def test_current_database_gets_no_backup(old_db):
+    db.init_db()
+    backup_path = db.init_db()
+    assert backup_path is None
+    assert len(list(old_db.iterdir())) == 2  # the database and one backup
+
+
+def test_upgrade_runs_only_missing_steps_in_order(old_db, monkeypatch):
+    calls = []
+    steps = [lambda conn, n=n: calls.append(n) for n in (1, 2, 3)]
+    monkeypatch.setattr(db, "UPGRADE_STEPS", steps)
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 3)
+    set_schema_version(1)
+    db.init_db()
+    assert calls == [2, 3]
+    assert db.get_schema_version(db.DB_PATH) == 3
+
+
+def test_failed_upgrade_step_is_undone(old_db, monkeypatch):
+    def good_step(conn):
+        conn.execute("CREATE TABLE kept(id INTEGER)")
+
+    def bad_step(conn):
+        conn.execute("CREATE TABLE undone(id INTEGER)")
+        conn.execute("DELETE FROM clubs")
+        raise RuntimeError("step failed")
+
+    monkeypatch.setattr(db, "UPGRADE_STEPS", [good_step, bad_step])
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 2)
+    with pytest.raises(RuntimeError):
+        db.init_db()
+    conn = sqlite3.connect(db.DB_PATH)
+    tables = [r[0] for r in conn.execute("SELECT name FROM sqlite_master")]
+    conn.close()
+    assert db.get_schema_version(db.DB_PATH) == 1
+    assert "kept" in tables
+    assert "undone" not in tables
+    assert [c["name"] for c in db.list_clubs()] == ["SC Test"]
