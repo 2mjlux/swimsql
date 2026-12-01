@@ -1099,7 +1099,7 @@ def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
     original = db.DB_PATH.read_bytes()
     backup_path = db.backup_database(tmp_path)
     assert backup_path.parent == tmp_path
-    assert backup_path.name.endswith("_swimsql_backup.db")
+    assert backup_path.name.endswith(f"_{db.DB_PATH.stem}_backup.db")
     assert backup_path.read_bytes() == original
     assert db.DB_PATH.read_bytes() == original
 

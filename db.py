@@ -40,12 +40,14 @@ def get_schema_version(path):
 
 def backup_database(folder):
     """
-    Copy the database file into folder, under a timestamped name, and return
-    the path of the copy. Used before an upgrade (#3) and from the menu (#16).
-    The copy gets the date and time of the backup, not those of the database.
+    Copy the database file into folder and return the path of the copy. The
+    copy's name holds the date and time and the database's own name, e.g.
+    20261215_103000_swimsql_backup.db. Used before an upgrade (#3) and from the
+    menu (#16). The copy gets the date and time of the backup, not those of the
+    database.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_path = Path(folder) / f"{timestamp}_swimsql_backup.db"
+    backup_path = Path(folder) / f"{timestamp}_{DB_PATH.stem}_backup.db"
     shutil.copy(DB_PATH, backup_path)
     return backup_path
 
