@@ -42,10 +42,11 @@ def backup_database(folder):
     """
     Copy the database file into folder, under a timestamped name, and return
     the path of the copy. Used before an upgrade (#3) and from the menu (#16).
+    The copy gets the date and time of the backup, not those of the database.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_path = Path(folder) / f"{timestamp}_swimsql_backup.db"
-    shutil.copy2(DB_PATH, backup_path)
+    shutil.copy(DB_PATH, backup_path)
     return backup_path
 
 
