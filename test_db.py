@@ -1075,7 +1075,7 @@ def test_init_db_is_idempotent(test_db):
     assert len(db.list_disciplines_yards()) == yards
 
 
-# --- Schema version (#3) ---
+# --- Schema version ---
 
 def test_new_database_has_current_schema_version(test_db):
     assert db.get_schema_version(db.DB_PATH) == db.SCHEMA_VERSION
@@ -1098,7 +1098,7 @@ def test_newer_database_is_refused_unchanged(test_db):
     assert after == before
 
 
-# --- Backup (#3, #16) ---
+# --- Backup ---
 
 def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
     original = db.DB_PATH.read_bytes()
@@ -1109,7 +1109,7 @@ def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
     assert db.DB_PATH.read_bytes() == original
 
 
-# --- Upgrade (#3) ---
+# --- Upgrade ---
 
 def set_schema_version(version):
     """Stamp the test database with a schema version, bypassing db.py."""
@@ -1230,7 +1230,7 @@ def test_failed_upgrade_step_is_undone(old_db, monkeypatch):
     assert [c["name"] for c in db.list_clubs()] == ["SC Test"]
 
 
-# --- Relays as one entry (#33) ---
+# --- Relays as one entry ---
 
 @pytest.fixture
 def v1_db(tmp_path, monkeypatch):

@@ -2,7 +2,7 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
-# Countries for seeding the countries table (#25): name, ISO 3166-1 alpha-3
+# Countries for seeding the countries table: name, ISO 3166-1 alpha-3
 # code and World Aquatics code (None where there is none). Maintained here
 # instead of the pycountry package.
 # World Aquatics codes compiled on 29 November 2026 from public lists of its

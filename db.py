@@ -13,7 +13,7 @@ from countries import COUNTRIES
 
 DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
-# Shape of the database this code expects (#3). Stored in the file as SQLite's
+# Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
 SCHEMA_VERSION = 2
 
@@ -42,9 +42,9 @@ def backup_database(folder):
     """
     Copy the database file into folder and return the path of the copy. The
     copy's name holds the date and time and the database's own name, e.g.
-    20261215_103000_swimsql_backup.db. Used before an upgrade (#3) and from the
-    menu (#16). The copy gets the date and time of the backup, not those of the
-    database.
+    20261215_103000_swimsql_backup.db. Used before an upgrade, and later by the
+    backup menu item (see #16). The copy gets the date and time of the backup,
+    not those of the database.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup_path = Path(folder) / f"{timestamp}_{DB_PATH.stem}_backup.db"
@@ -87,7 +87,7 @@ def get_connection():
     return conn
 
 
-# Upgrade steps (#3)
+# Upgrade steps
 def _upgrade_to_1(conn):
     """
     Version 0 (v1.1.0) to version 1: no change to tables or data. This step
@@ -130,7 +130,7 @@ _PERFORMANCES_V2_SQL = """
 
 def _upgrade_to_2(conn):
     """
-    Version 1 to version 2 (#33): a relay becomes one entry per swimmer, with a
+    Version 1 to version 2: a relay becomes one entry per swimmer, with a
     leg time and/or a team time. Both performance tables are rebuilt, then each
     swimmer's pairs of team result and leg are merged.
     """
