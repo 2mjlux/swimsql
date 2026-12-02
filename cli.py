@@ -303,7 +303,7 @@ def discipline_label(row):
     Return the discipline name, with leg information appended for relay legs.
     """
     label = row["discipline"]
-    if row["is_relay_leg"]:
+    if row["leg_number"] is not None:
         leg = f"leg {row['leg_number']}"
         if row["is_mixed_mf"]:
             leg += ", mixed"
@@ -479,7 +479,6 @@ def flow_add_performance():
         discipline_yards_id = discipline["id"]
 
     # relay specific code
-    is_relay_leg = 0
     leg_number = None
     is_mixed_mf = 0
     if discipline["is_relay"]:
@@ -491,7 +490,6 @@ def flow_add_performance():
             print("  Cancelled. No performance added.")
             return  # selection cancelled
         if relay_choice == relay_options[1]:
-            is_relay_leg = 1
             # ask leg number
             while True:
                 leg = prompt("Leg number (1-4)")
@@ -540,6 +538,10 @@ def flow_add_performance():
             break
         print("  Points must be a positive whole number (integer). Please try again.")
     notes = prompt("Here you can enter your notes", optional=True)
+    team_time_cs = None
+    if discipline["is_relay"] and leg_number is None:
+        # the team's total time is stored as the team time, with no leg time
+        team_time_cs, time_cs = time_cs, None
     if unit == "Metres":
         db.add_performance_metres(
             swimmer_id=swimmer_id,
@@ -548,9 +550,9 @@ def flow_add_performance():
             time_cs=time_cs,
             date=date,
             session=session,
-            is_relay_leg=is_relay_leg,
             leg_number=leg_number,
             is_mixed_mf=is_mixed_mf,
+            team_time_cs=team_time_cs,
             points=points,
             notes=notes,
         )
@@ -562,9 +564,9 @@ def flow_add_performance():
             time_cs=time_cs,
             date=date,
             session=session,
-            is_relay_leg=is_relay_leg,
             leg_number=leg_number,
             is_mixed_mf=is_mixed_mf,
+            team_time_cs=team_time_cs,
             points=points,
             notes=notes,
         )
@@ -614,7 +616,7 @@ def flow_list_performances():
         # build discipline_label in order to add leg information
         # to the display of relay results
         discipline_label = r["discipline"]
-        if r["is_relay_leg"]:
+        if r["leg_number"] is not None:
             leg = f"leg {r['leg_number']}"
             if r["is_mixed_mf"]:
                 leg += ", mixed"

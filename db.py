@@ -15,7 +15,7 @@ DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
 # Shape of the database this code expects (#3). Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class DatabaseTooNewError(Exception):
@@ -95,12 +95,128 @@ def _upgrade_to_1(conn):
     """
 
 
+# Shape of the performance tables in schema version 2, used only by _upgrade_to_2.
+# Never change it: init_db() creates new databases in the current shape, and
+# later upgrade steps start from exactly this shape.
+_PERFORMANCES_V2_SQL = """
+    CREATE TABLE {table}(
+        id INTEGER PRIMARY KEY,
+        swimmer_id INTEGER NOT NULL,
+        meet_id INTEGER NOT NULL,
+        discipline_{unit}_id INTEGER NOT NULL,
+        time_cs INTEGER,
+        date TEXT NOT NULL,
+        session TEXT,
+        leg_number INTEGER,
+        is_mixed_mf INTEGER NOT NULL DEFAULT 0,
+        team_time_cs INTEGER,
+        team_members TEXT,
+        points INTEGER,
+        notes TEXT,
+        CONSTRAINT fk_performances_{unit}_swimmers
+            FOREIGN KEY(swimmer_id)
+            REFERENCES swimmers(id),
+        CONSTRAINT fk_performances_{unit}_meets
+            FOREIGN KEY(meet_id)
+            REFERENCES meets(id),
+        CONSTRAINT fk_performances_{unit}_disciplines_{unit}
+            FOREIGN KEY(discipline_{unit}_id)
+            REFERENCES disciplines_{unit}(id),
+        CONSTRAINT chk_performances_{unit}_time
+            CHECK (time_cs IS NOT NULL OR team_time_cs IS NOT NULL)
+    )
+"""
+
+
+def _upgrade_to_2(conn):
+    """
+    Version 1 to version 2 (#33): a relay becomes one entry per swimmer, with a
+    leg time and/or a team time. Both performance tables are rebuilt, then each
+    swimmer's pairs of team result and leg are merged.
+    """
+    for unit in ("metres", "yards"):
+        _rebuild_performances_v2(conn, unit)
+        _merge_relay_pairs_v2(conn, unit)
+
+
+def _rebuild_performances_v2(conn, unit):
+    """
+    Rebuild performances_<unit> in the version 2 shape. SQLite cannot make
+    time_cs optional in place (it has no command to remove NOT NULL), so the
+    rows move to a new table, which then replaces the old one. The new table
+    has no is_relay_leg column. On the way, a team result (relay discipline,
+    not a leg) moves its time from time_cs to team_time_cs.
+    """
+    table = f"performances_{unit}"
+    conn.execute(_PERFORMANCES_V2_SQL.format(table=f"{table}_new", unit=unit))
+    conn.execute(f"""
+        INSERT INTO {table}_new (id, swimmer_id, meet_id, discipline_{unit}_id,
+            time_cs, date, session, leg_number, is_mixed_mf, team_time_cs,
+            team_members, points, notes)
+        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id,
+            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
+                THEN NULL ELSE p.time_cs END,
+            p.date, p.session, p.leg_number, p.is_mixed_mf,
+            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
+                THEN p.time_cs ELSE NULL END,
+            NULL, p.points, p.notes
+        FROM {table} AS p
+        LEFT JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
+    """)
+    conn.execute(f"DROP TABLE {table}")
+    conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+
+
+def _merge_relay_pairs_v2(conn, unit):
+    """
+    Merge a team result and a leg into one entry where a swimmer has exactly one
+    of each for the same meet, discipline, date and session. The leg entry keeps
+    its leg time, leg number and mixed flag and receives the team time; points
+    come from the team result if it has any, otherwise from the leg; notes are
+    combined, leg first. The team result is then deleted. Any other group of
+    relay entries stays as it is.
+    """
+    table = f"performances_{unit}"
+    rows = conn.execute(f"""
+        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id AS discipline,
+            p.date, p.session, p.time_cs, p.team_time_cs, p.points, p.notes
+        FROM {table} AS p
+        JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
+        WHERE d.is_relay = 1
+        ORDER BY p.id
+    """).fetchall()
+    groups = {}
+    for row in rows:
+        key = (
+            row["swimmer_id"],
+            row["meet_id"],
+            row["discipline"],
+            row["date"],
+            row["session"],
+        )
+        groups.setdefault(key, []).append(row)
+    for group in groups.values():
+        legs = [r for r in group if r["time_cs"] is not None]
+        teams = [r for r in group if r["time_cs"] is None]
+        if len(legs) != 1 or len(teams) != 1:
+            continue  # not exactly one pair: leave the entries as they are
+        leg, team = legs[0], teams[0]
+        points = team["points"] if team["points"] is not None else leg["points"]
+        notes = " / ".join(n for n in (leg["notes"], team["notes"]) if n) or None
+        conn.execute(
+            f"UPDATE {table} SET team_time_cs = ?, points = ?, notes = ? "
+            "WHERE id = ?",
+            (team["team_time_cs"], points, notes, leg["id"]),
+        )
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (team["id"],))
+
+
 # One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
 # from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
 # remove a released step: add a new one and raise SCHEMA_VERSION by one.
 # A step receives the open connection and must not commit or use
 # executescript() (which commits): _upgrade() commits each step as a whole.
-UPGRADE_STEPS = [_upgrade_to_1]
+UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2]
 
 
 def _upgrade(conn, stored_version):
@@ -217,12 +333,13 @@ def init_db():
                 swimmer_id INTEGER NOT NULL,
                 meet_id INTEGER NOT NULL,
                 discipline_metres_id INTEGER NOT NULL,
-                time_cs INTEGER NOT NULL,    -- stored in centiseconds
+                time_cs INTEGER,  -- centiseconds; a relay entry's leg time, optional
                 date TEXT NOT NULL, -- stored as YYYY-MM-DD
                 session TEXT,   -- AM or PM, optional
-                is_relay_leg INTEGER NOT NULL DEFAULT 0,  -- 1 if swum during a relay
-                leg_number INTEGER,  -- 1-4, NULL if not a relay leg
+                leg_number INTEGER,  -- 1-4 for a relay leg time, otherwise NULL
                 is_mixed_mf INTEGER NOT NULL DEFAULT 0,  -- 1 if mixed gender relay
+                team_time_cs INTEGER,  -- relay team's time in centiseconds, optional
+                team_members TEXT,  -- relay teammates, free text, optional
                 points INTEGER,  -- World Aquatics points (metres), optional
                 notes TEXT,  -- optional
                 CONSTRAINT fk_performances_metres_swimmers
@@ -233,7 +350,9 @@ def init_db():
                     REFERENCES meets(id),
                 CONSTRAINT fk_performances_metres_disciplines_metres
                     FOREIGN KEY(discipline_metres_id)
-                    REFERENCES disciplines_metres(id)
+                    REFERENCES disciplines_metres(id),
+                CONSTRAINT chk_performances_metres_time
+                    CHECK (time_cs IS NOT NULL OR team_time_cs IS NOT NULL)
              );
 
              CREATE TABLE IF NOT EXISTS performances_yards(
@@ -241,12 +360,13 @@ def init_db():
                 swimmer_id INTEGER NOT NULL,
                 meet_id INTEGER NOT NULL,
                 discipline_yards_id INTEGER NOT NULL,
-                time_cs INTEGER NOT NULL,    -- stored in centiseconds
+                time_cs INTEGER,  -- centiseconds; a relay entry's leg time, optional
                 date TEXT NOT NULL, -- stored as YYYY-MM-DD
                 session TEXT,   -- AM or PM, optional
-                is_relay_leg INTEGER NOT NULL DEFAULT 0,  -- 1 if swum during a relay
-                leg_number INTEGER,  -- 1-4, NULL if not a relay leg
+                leg_number INTEGER,  -- 1-4 for a relay leg time, otherwise NULL
                 is_mixed_mf INTEGER NOT NULL DEFAULT 0,  -- 1 if mixed gender relay
+                team_time_cs INTEGER,  -- relay team's time in centiseconds, optional
+                team_members TEXT,  -- relay teammates, free text, optional
                 points INTEGER,  -- USA Swimming Power Points (yards), optional
                 notes TEXT,  -- optional
                 CONSTRAINT fk_performances_yards_swimmers
@@ -257,7 +377,9 @@ def init_db():
                     REFERENCES meets(id),
                 CONSTRAINT fk_performances_yards_disciplines_yards
                     FOREIGN KEY(discipline_yards_id)
-                    REFERENCES disciplines_yards(id)
+                    REFERENCES disciplines_yards(id),
+                CONSTRAINT chk_performances_yards_time
+                    CHECK (time_cs IS NOT NULL OR team_time_cs IS NOT NULL)
              );
 
         """)
@@ -580,14 +702,17 @@ def add_performance_metres(
     time_cs,
     date,
     session=None,
-    is_relay_leg=0,
     leg_number=None,
     is_mixed_mf=0,
+    team_time_cs=None,
+    team_members=None,
     points=None,
     notes=None,
 ):
     """
-    Add a swimmer's performance to the performances_metres table.
+    Add a swimmer's performance to the performances_metres table. For a relay
+    entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
+    either may be None, but not both.
     """
     performance = (
         swimmer_id,
@@ -596,18 +721,19 @@ def add_performance_metres(
         time_cs,
         date,
         session,
-        is_relay_leg,
         leg_number,
         is_mixed_mf,
+        team_time_cs,
+        team_members,
         points,
         notes,
     )
     with get_connection() as conn:
         cursor = conn.execute(
             """INSERT INTO performances_metres (swimmer_id, meet_id,
-            discipline_metres_id, time_cs, date, session, is_relay_leg, leg_number,
-            is_mixed_mf, points, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            discipline_metres_id, time_cs, date, session, leg_number, is_mixed_mf,
+            team_time_cs, team_members, points, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             performance,
         )
         return cursor.lastrowid
@@ -620,14 +746,17 @@ def add_performance_yards(
     time_cs,
     date,
     session=None,
-    is_relay_leg=0,
     leg_number=None,
     is_mixed_mf=0,
+    team_time_cs=None,
+    team_members=None,
     points=None,
     notes=None,
 ):
     """
-    Add a swimmer's performance to the performances_yards table.
+    Add a swimmer's performance to the performances_yards table. For a relay
+    entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
+    either may be None, but not both.
     """
     performance = (
         swimmer_id,
@@ -636,18 +765,19 @@ def add_performance_yards(
         time_cs,
         date,
         session,
-        is_relay_leg,
         leg_number,
         is_mixed_mf,
+        team_time_cs,
+        team_members,
         points,
         notes,
     )
     with get_connection() as conn:
         cursor = conn.execute(
             """INSERT INTO performances_yards (swimmer_id, meet_id,
-            discipline_yards_id, time_cs, date, session, is_relay_leg, leg_number,
-            is_mixed_mf, points, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            discipline_yards_id, time_cs, date, session, leg_number, is_mixed_mf,
+            team_time_cs, team_members, points, notes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             performance,
         )
         return cursor.lastrowid
@@ -666,8 +796,9 @@ def list_performances_metres(swimmer_id=None, discipline_metres_id=None, year=No
         disciplines_metres.name AS discipline, performances_metres.time_cs,
         performances_metres.points, performances_metres.date,
         performances_metres.session, performances_metres.notes,
-        performances_metres.is_relay_leg, performances_metres.leg_number,
-        performances_metres.is_mixed_mf
+        performances_metres.leg_number, performances_metres.is_mixed_mf,
+        performances_metres.team_time_cs, performances_metres.team_members,
+        disciplines_metres.is_relay
         FROM performances_metres
         JOIN swimmers ON performances_metres.swimmer_id = swimmers.id
         JOIN meets ON performances_metres.meet_id = meets.id
@@ -701,8 +832,9 @@ def list_all_performances_metres():
         meets.date_start, disciplines_metres.name AS discipline,
         performances_metres.time_cs, performances_metres.points,
         performances_metres.date, performances_metres.session,
-        performances_metres.notes, performances_metres.is_relay_leg,
-        performances_metres.leg_number, performances_metres.is_mixed_mf
+        performances_metres.notes, performances_metres.leg_number,
+        performances_metres.is_mixed_mf, performances_metres.team_time_cs,
+        performances_metres.team_members, disciplines_metres.is_relay
         FROM performances_metres
         JOIN swimmers ON performances_metres.swimmer_id = swimmers.id
         JOIN meets ON performances_metres.meet_id = meets.id
@@ -729,8 +861,9 @@ def list_performances_yards(swimmer_id=None, discipline_yards_id=None, year=None
         disciplines_yards.name AS discipline, performances_yards.time_cs,
         performances_yards.points, performances_yards.date,
         performances_yards.session, performances_yards.notes,
-        performances_yards.is_relay_leg, performances_yards.leg_number,
-        performances_yards.is_mixed_mf
+        performances_yards.leg_number, performances_yards.is_mixed_mf,
+        performances_yards.team_time_cs, performances_yards.team_members,
+        disciplines_yards.is_relay
         FROM performances_yards
         JOIN swimmers ON performances_yards.swimmer_id = swimmers.id
         JOIN meets ON performances_yards.meet_id = meets.id
@@ -764,8 +897,9 @@ def list_all_performances_yards():
         disciplines_yards.name AS discipline, performances_yards.time_cs,
         performances_yards.points, performances_yards.date,
         performances_yards.session, performances_yards.notes,
-        performances_yards.is_relay_leg, performances_yards.leg_number,
-        performances_yards.is_mixed_mf
+        performances_yards.leg_number, performances_yards.is_mixed_mf,
+        performances_yards.team_time_cs, performances_yards.team_members,
+        disciplines_yards.is_relay
         FROM performances_yards
         JOIN swimmers ON performances_yards.swimmer_id = swimmers.id
         JOIN meets ON performances_yards.meet_id = meets.id

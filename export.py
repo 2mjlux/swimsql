@@ -91,7 +91,7 @@ def _discipline_label(row):
     Team results show the plain discipline name.
     """
     label = row["discipline"]
-    if row["is_relay_leg"]:
+    if row["leg_number"] is not None:
         leg = f"leg {row['leg_number']}"
         if row["is_mixed_mf"]:
             leg += ", mixed"
