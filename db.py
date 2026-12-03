@@ -336,7 +336,7 @@ def init_db():
                 time_cs INTEGER,  -- centiseconds; a relay entry's leg time, optional
                 date TEXT NOT NULL, -- stored as YYYY-MM-DD
                 session TEXT,   -- AM or PM, optional
-                leg_number INTEGER,  -- 1-4 for a relay leg time, otherwise NULL
+                leg_number INTEGER,  -- 1-4 for a relay entry; optional without leg time
                 is_mixed_mf INTEGER NOT NULL DEFAULT 0,  -- 1 if mixed gender relay
                 team_time_cs INTEGER,  -- relay team's time in centiseconds, optional
                 team_members TEXT,  -- relay teammates, free text, optional
@@ -363,7 +363,7 @@ def init_db():
                 time_cs INTEGER,  -- centiseconds; a relay entry's leg time, optional
                 date TEXT NOT NULL, -- stored as YYYY-MM-DD
                 session TEXT,   -- AM or PM, optional
-                leg_number INTEGER,  -- 1-4 for a relay leg time, otherwise NULL
+                leg_number INTEGER,  -- 1-4 for a relay entry; optional without leg time
                 is_mixed_mf INTEGER NOT NULL DEFAULT 0,  -- 1 if mixed gender relay
                 team_time_cs INTEGER,  -- relay team's time in centiseconds, optional
                 team_members TEXT,  -- relay teammates, free text, optional

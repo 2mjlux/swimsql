@@ -22,6 +22,38 @@ def prompt(label, optional=False):
     return value if value else None
 
 
+def prompt_time(label, optional=False):
+    """
+    Ask for a time in MM:SS.cc format and return it in centiseconds.
+    Returns None if optional and the user pressed Enter without typing.
+    """
+    while True:
+        time_str = prompt(label, optional=optional)
+        if time_str is None:
+            if optional:
+                return None
+            print("  Time is required.")
+            continue
+        try:
+            return db.time_to_cs(time_str)
+        except ValueError as e:
+            print(f"  {e}")
+
+
+def prompt_leg_number(optional=False):
+    """
+    Ask for a relay leg number from 1 to 4. Returns None if optional and the
+    user pressed Enter without typing.
+    """
+    while True:
+        leg = prompt("Leg number (1-4)", optional=optional)
+        if leg is None and optional:
+            return None
+        if leg and leg.isdigit() and 1 <= int(leg) <= 4:
+            return int(leg)
+        print("  Please enter a number between 1 and 4.")
+
+
 def _is_valid_date(value):
     """
     Return True if value is a date in YYYY-MM-DD format.
@@ -492,28 +524,6 @@ def flow_add_performance():
             return
         discipline_yards_id = discipline["id"]
 
-    # relay specific code
-    leg_number = None
-    is_mixed_mf = 0
-    if discipline["is_relay"]:
-        relay_options = ["The team's total time", "This swimmer's individual leg time"]
-        relay_choice = select_from_list(
-            relay_options, lambda o: o, "What are you recording?"
-        )
-        if relay_choice is None:
-            print("  Cancelled. No performance added.")
-            return  # selection cancelled
-        if relay_choice == relay_options[1]:
-            # ask leg number
-            while True:
-                leg = prompt("Leg number (1-4)")
-                if leg and leg.isdigit() and 1 <= int(leg) <= 4:
-                    leg_number = int(leg)
-                    break
-                print("  Please enter a number between 1 and 4.")
-            # ask mixed gender
-            is_mixed_mf = 1 if confirm("Is this a mixed gender relay?") else 0
-
     meet = search_from_list(
         meets, lambda m: f"{m['date_start']} - {m['name']}", "Select meet"
     )
@@ -529,19 +539,27 @@ def flow_add_performance():
         session = select_from_list(
             sessions, lambda s: s, "Select 'AM' (morning) or 'PM' (afternoon/evening)"
         )
-    while True:
-        time_str = prompt(
+    leg_number = None
+    is_mixed_mf = 0
+    team_time_cs = None
+    team_members = None
+    if not discipline["is_relay"]:
+        time_cs = prompt_time(
             "Enter time in MM:SS.cc format (minutes:seconds.centiseconds), "
             "e.g. 30.05 or 1:01.56"
         )
-        if time_str is None:
-            print("  Time is required.")
-            continue
-        try:
-            time_cs = db.time_to_cs(time_str)
-            break
-        except ValueError as e:
-            print(f"  {e}")
+    else:
+        print("  Relay: enter the swimmer's leg time, the team time, or both.")
+        time_cs = prompt_time("Leg time (MM:SS.cc)", optional=True)
+        if time_cs is not None:
+            leg_number = prompt_leg_number()
+            team_time_cs = prompt_time("Team time (MM:SS.cc)", optional=True)
+        else:
+            leg_number = prompt_leg_number(optional=True)
+            print("  Without a leg time, the team time is required.")
+            team_time_cs = prompt_time("Team time (MM:SS.cc)")
+        team_members = prompt("Team members", optional=True)
+        is_mixed_mf = 1 if confirm("Is this a mixed gender relay?") else 0
     points = None
     while True:
         point_str = prompt("Points (as published on result sheet)", optional=True)
@@ -552,10 +570,6 @@ def flow_add_performance():
             break
         print("  Points must be a positive whole number (integer). Please try again.")
     notes = prompt("Here you can enter your notes", optional=True)
-    team_time_cs = None
-    if discipline["is_relay"] and leg_number is None:
-        # the team's total time is stored as the team time, with no leg time
-        team_time_cs, time_cs = time_cs, None
     if unit == "Metres":
         db.add_performance_metres(
             swimmer_id=swimmer_id,
@@ -567,6 +581,7 @@ def flow_add_performance():
             leg_number=leg_number,
             is_mixed_mf=is_mixed_mf,
             team_time_cs=team_time_cs,
+            team_members=team_members,
             points=points,
             notes=notes,
         )
@@ -581,10 +596,12 @@ def flow_add_performance():
             leg_number=leg_number,
             is_mixed_mf=is_mixed_mf,
             team_time_cs=team_time_cs,
+            team_members=team_members,
             points=points,
             notes=notes,
         )
-    print(f"  Performance {time_str} successfully added!")
+    added = {"time_cs": time_cs, "team_time_cs": team_time_cs}
+    print(f"  Performance {performance_time(added)} successfully added!")
 
 
 def flow_list_performances():
