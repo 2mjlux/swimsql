@@ -1298,6 +1298,8 @@ def read_performances(unit):
 
 
 def test_upgrade_2_merges_relay_pair(v1_db):
+    """A team result and its leg become one entry: team points win, notes are
+    joined leg first, and the is_relay_leg column is gone."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530,
                        points=412, notes="club record")
     leg_id = add_v1_performance(v1_db, "metres", "relay_metres", 3112,
@@ -1318,6 +1320,8 @@ def test_upgrade_2_merges_relay_pair(v1_db):
 
 
 def test_upgrade_2_merge_keeps_leg_points_and_single_note(v1_db):
+    """Guards against losing the leg's points or note when the team result has
+    none."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2, points=398, notes="best split")
@@ -1328,6 +1332,7 @@ def test_upgrade_2_merge_keeps_leg_points_and_single_note(v1_db):
 
 
 def test_upgrade_2_merges_relay_pair_yards(v1_db):
+    """Guards against upgrading only the metres table."""
     add_v1_performance(v1_db, "yards", "relay_yards", 10345)
     add_v1_performance(v1_db, "yards", "relay_yards", 2512, is_relay_leg=1,
                        leg_number=4)
@@ -1339,6 +1344,7 @@ def test_upgrade_2_merges_relay_pair_yards(v1_db):
 
 
 def test_upgrade_2_unpaired_team_result_gets_team_time(v1_db):
+    """Guards against a team result keeping its time in the leg-time column."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530, notes="final")
     db.init_db()
     rows = read_performances("metres")
@@ -1349,6 +1355,7 @@ def test_upgrade_2_unpaired_team_result_gets_team_time(v1_db):
 
 
 def test_upgrade_2_unpaired_leg_keeps_leg_time(v1_db):
+    """Guards against a leg on its own losing its leg time."""
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=1)
     db.init_db()
@@ -1359,6 +1366,7 @@ def test_upgrade_2_unpaired_leg_keeps_leg_time(v1_db):
 
 
 def test_upgrade_2_ambiguous_group_not_merged(v1_db):
+    """Guards against merging when one team result has two legs."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=1)
@@ -1371,7 +1379,14 @@ def test_upgrade_2_ambiguous_group_not_merged(v1_db):
     assert [r["team_time_cs"] for r in rows] == [12530, None, None]
 
 
+# The merge groups relay entries by swimmer, meet, discipline, date and session.
+# Each "different_..." test below changes exactly one of these values between a
+# team result and a leg and checks that nothing is merged; together they prove
+# that the grouping uses every value. Keep all five: each one is the only test
+# that notices if its value is dropped from the grouping.
+
 def test_upgrade_2_different_session_not_merged(v1_db):
+    """Guards against a grouping that ignores the session."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530, session="AM")
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=1, session="PM")
@@ -1387,6 +1402,7 @@ def assert_not_merged(rows):
 
 
 def test_upgrade_2_different_swimmer_not_merged(v1_db):
+    """Guards against a grouping that ignores the swimmer."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530,
                        swimmer="other_swimmer")
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
@@ -1396,6 +1412,7 @@ def test_upgrade_2_different_swimmer_not_merged(v1_db):
 
 
 def test_upgrade_2_different_meet_not_merged(v1_db):
+    """Guards against a grouping that ignores the meet."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530, meet="other_meet")
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2)
@@ -1404,6 +1421,7 @@ def test_upgrade_2_different_meet_not_merged(v1_db):
 
 
 def test_upgrade_2_different_discipline_not_merged(v1_db):
+    """Guards against a grouping that ignores the discipline."""
     add_v1_performance(v1_db, "metres", "other_relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2)
@@ -1412,6 +1430,7 @@ def test_upgrade_2_different_discipline_not_merged(v1_db):
 
 
 def test_upgrade_2_different_date_not_merged(v1_db):
+    """Guards against a grouping that ignores the date."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530, date="2026-05-31")
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2)
@@ -1420,6 +1439,7 @@ def test_upgrade_2_different_date_not_merged(v1_db):
 
 
 def test_upgrade_2_two_team_results_not_merged(v1_db):
+    """Guards against merging when one leg has two team results."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 12601)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
@@ -1432,6 +1452,7 @@ def test_upgrade_2_two_team_results_not_merged(v1_db):
 
 
 def test_upgrade_2_merged_pair_without_notes_has_no_notes(v1_db):
+    """Guards against storing an empty text instead of no notes."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2)
@@ -1442,6 +1463,7 @@ def test_upgrade_2_merged_pair_without_notes_has_no_notes(v1_db):
 
 
 def test_upgrade_2_individual_swim_unchanged(v1_db):
+    """Guards against the rebuild changing individual swims."""
     add_v1_performance(v1_db, "metres", "individual_metres", 6345, points=500)
     db.init_db()
     rows = read_performances("metres")
@@ -1451,6 +1473,7 @@ def test_upgrade_2_individual_swim_unchanged(v1_db):
 
 
 def test_upgraded_tables_match_new_tables(v1_db, tmp_path, monkeypatch):
+    """Guards against upgraded and newly created tables having different columns."""
     db.init_db()
     conn = sqlite3.connect(db.DB_PATH)
     upgraded = {
@@ -1468,6 +1491,7 @@ def test_upgraded_tables_match_new_tables(v1_db, tmp_path, monkeypatch):
 
 
 def test_upgraded_table_refuses_entry_without_any_time(v1_db):
+    """Guards against the rebuilt table missing the CHECK rule."""
     db.init_db()
     with pytest.raises(sqlite3.IntegrityError):
         db.add_performance_metres(
@@ -1478,6 +1502,8 @@ def test_upgraded_table_refuses_entry_without_any_time(v1_db):
 
 
 def test_failed_upgrade_2_leaves_old_tables(v1_db, monkeypatch):
+    """Guards against a failure halfway through step 2 leaving a half-upgraded
+    database: everything must be undone, version 1 kept."""
     add_v1_performance(v1_db, "metres", "relay_metres", 12530)
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=2)
@@ -1504,6 +1530,7 @@ def test_failed_upgrade_2_leaves_old_tables(v1_db, monkeypatch):
 
 
 def test_relay_entry_with_team_time_only(test_db):
+    """Guards against the metres add function losing the team time or members."""
     country_id = db.list_countries()[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
@@ -1525,6 +1552,7 @@ def test_relay_entry_with_team_time_only(test_db):
 
 
 def test_entry_without_any_time_refused(test_db):
+    """Guards against a new yards table missing the CHECK rule."""
     country_id = db.list_countries()[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
@@ -1540,6 +1568,7 @@ def test_entry_without_any_time_refused(test_db):
 
 
 def test_relay_entry_with_team_time_only_yards(test_db):
+    """Guards against the yards add function losing the team time or members."""
     country_id = db.list_countries()[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
@@ -1561,6 +1590,7 @@ def test_relay_entry_with_team_time_only_yards(test_db):
 
 
 def test_entry_without_any_time_refused_metres(test_db):
+    """Guards against a new metres table missing the CHECK rule."""
     country_id = db.list_countries()[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
