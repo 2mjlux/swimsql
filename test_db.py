@@ -1384,6 +1384,9 @@ def test_upgrade_2_ambiguous_group_not_merged(v1_db):
 # team result and a leg and checks that nothing is merged; together they prove
 # that the grouping uses every value. Keep all five: each one is the only test
 # that notices if its value is dropped from the grouping.
+# These are ordinary tests. Mutation testing (planting a mistake in a copy of
+# db.py and checking that a test fails) is done by hand and is not part of
+# this file.
 
 def test_upgrade_2_different_session_not_merged(v1_db):
     """Guards against a grouping that ignores the session."""
