@@ -300,15 +300,29 @@ def select_discipline_yards():
 
 def discipline_label(row):
     """
-    Return the discipline name, with leg information appended for relay legs.
+    Return the discipline name, with relay information appended: the leg
+    number for a relay entry with a leg time, and "mixed" for a mixed relay.
     """
     label = row["discipline"]
+    details = []
     if row["leg_number"] is not None:
-        leg = f"leg {row['leg_number']}"
-        if row["is_mixed_mf"]:
-            leg += ", mixed"
-        label = f"{label} ({leg})"
+        details.append(f"leg {row['leg_number']}")
+    if row["is_relay"] and row["is_mixed_mf"]:
+        details.append("mixed")
+    if details:
+        label = f"{label} ({', '.join(details)})"
     return label
+
+
+def performance_time(row):
+    """
+    Return the time to show for a performance in selection lists and messages:
+    the swimmer's own time, or the team time marked "team" for a relay entry
+    without a leg time.
+    """
+    if row["time_cs"] is None and row["team_time_cs"] is not None:
+        return f"team {db.cs_to_time(row['team_time_cs'])}"
+    return db.cs_to_time(row["time_cs"])
 
 
 # Flow functions
@@ -616,11 +630,13 @@ def flow_list_performances():
         # build discipline_label in order to add leg information
         # to the display of relay results
         discipline_label = r["discipline"]
+        details = []
         if r["leg_number"] is not None:
-            leg = f"leg {r['leg_number']}"
-            if r["is_mixed_mf"]:
-                leg += ", mixed"
-            discipline_label = f"{discipline_label} ({leg})"
+            details.append(f"leg {r['leg_number']}")
+        if r["is_relay"] and r["is_mixed_mf"]:
+            details.append("mixed")
+        if details:
+            discipline_label = f"{discipline_label} ({', '.join(details)})"
         rows.append(
             [
                 r["swimmer"],
@@ -628,8 +644,10 @@ def flow_list_performances():
                 r["date"],
                 discipline_label,
                 db.cs_to_time(r["time_cs"]),
+                db.cs_to_time(r["team_time_cs"]),
                 r["points"] if r["points"] is not None else "",
                 r["session"] or "",
+                r["team_members"] or "",
                 r["notes"] or "",
             ]
         )
@@ -640,11 +658,15 @@ def flow_list_performances():
         "Date",
         "Discipline",
         "Time",
+        "Team time",
         "Points",
         "Session",
+        "Team members",
         "Notes",
     ]
-    print(tabulate(rows, headers=headers, tablefmt="github", disable_numparse=[4]))
+    print(
+        tabulate(rows, headers=headers, tablefmt="github", disable_numparse=[4, 5])
+    )
 
 
 def flow_personal_bests():
@@ -999,7 +1021,7 @@ def flow_edit_performance():
         performances,
         lambda p: (
             f"{p['date']}  {discipline_label(p)}  "
-            f"{db.cs_to_time(p['time_cs'])}  {p['meet']}"
+            f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
     )
@@ -1060,7 +1082,8 @@ def flow_edit_performance():
             points=points,
             notes=notes,
         )
-    print(f"  Performance {db.cs_to_time(time_cs)} successfully updated!")
+    updated = {"time_cs": time_cs, "team_time_cs": performance["team_time_cs"]}
+    print(f"  Performance {performance_time(updated)} successfully updated!")
 
 
 def flow_edit_menu():
@@ -1231,7 +1254,7 @@ def flow_delete_performance():
         performances,
         lambda p: (
             f"{p['date']}  {discipline_label(p)}  "
-            f"{db.cs_to_time(p['time_cs'])}  {p['meet']}"
+            f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
     )
@@ -1248,7 +1271,7 @@ def flow_delete_performance():
         db.delete_performance_yards(performance["id"])
     print(
         f"  Performance {discipline_label(performance)} "
-        f"{db.cs_to_time(performance['time_cs'])} successfully deleted!"
+        f"{performance_time(performance)} successfully deleted!"
     )
 
 

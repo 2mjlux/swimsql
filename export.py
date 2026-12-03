@@ -13,12 +13,14 @@ from openpyxl.styles import Font
 
 HEADERS_PERFORMANCES_METRES = [
     "Swimmer", "Pool", "Meet", "Meet Start",
-    "Discipline", "Time", "Points", "Date", "Session", "Notes"
+    "Discipline", "Time", "Team Time", "Points", "Date", "Session",
+    "Team Members", "Notes"
 ]
 
 HEADERS_PERFORMANCES_YARDS = [
     "Swimmer", "Meet", "Meet Start",
-    "Discipline", "Time", "Points", "Date", "Session", "Notes"
+    "Discipline", "Time", "Team Time", "Points", "Date", "Session",
+    "Team Members", "Notes"
 ]
 
 HEADERS_PERSONAL_BESTS_METRES = [
@@ -86,16 +88,17 @@ def _get_export_data():
 
 def _discipline_label(row):
     """
-    Return the discipline name, with leg information appended for relay legs.
-    Indication whether the relay is mixed (m/f) appended if applicable.
-    Team results show the plain discipline name.
+    Return the discipline name, with relay information appended: the leg
+    number for a relay entry with a leg time, and "mixed" for a mixed relay.
     """
     label = row["discipline"]
+    details = []
     if row["leg_number"] is not None:
-        leg = f"leg {row['leg_number']}"
-        if row["is_mixed_mf"]:
-            leg += ", mixed"
-        label = f"{label} ({leg})"
+        details.append(f"leg {row['leg_number']}")
+    if row["is_relay"] and row["is_mixed_mf"]:
+        details.append("mixed")
+    if details:
+        label = f"{label} ({', '.join(details)})"
     return label
 
 
@@ -118,9 +121,11 @@ def export_ods(filepath):
             row["date_start"],
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
+            db.cs_to_time(row["team_time_cs"]),
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
+            row["team_members"] or "",
             row["notes"] or "",
         ]
         for row in data["performances_metres"]
@@ -135,9 +140,11 @@ def export_ods(filepath):
             row["date_start"],
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
+            db.cs_to_time(row["team_time_cs"]),
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
+            row["team_members"] or "",
             row["notes"] or "",
         ]
         for row in data["performances_yards"]
@@ -195,9 +202,11 @@ def export_xlsx(filepath):
             row["date_start"],
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
+            db.cs_to_time(row["team_time_cs"]),
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
+            row["team_members"] or "",
             row["notes"] or "",
         ]
         for row in data["performances_metres"]
@@ -212,9 +221,11 @@ def export_xlsx(filepath):
             row["date_start"],
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
+            db.cs_to_time(row["team_time_cs"]),
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
+            row["team_members"] or "",
             row["notes"] or "",
         ]
         for row in data["performances_yards"]
