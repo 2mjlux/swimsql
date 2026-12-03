@@ -1235,9 +1235,10 @@ def test_failed_upgrade_step_is_undone(old_db, monkeypatch):
 @pytest.fixture
 def v1_db(tmp_path, monkeypatch):
     """
-    A version 1 database with one swimmer and one meet, and the ids of a metres
-    relay, a yards relay and an individual metres discipline. Performances are
-    added with add_v1_performance().
+    A version 1 database with two swimmers and two meets, and the ids of two
+    metres relays, a yards relay and an individual metres discipline.
+    Performances are added with add_v1_performance(); by default for the first
+    swimmer at the first meet.
     """
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
     db.init_db()
@@ -1246,15 +1247,21 @@ def v1_db(tmp_path, monkeypatch):
     swimmer_id = db.add_swimmer(
         "Anna", None, "Test", "2012-03-04", "F", club_id, country_id
     )
+    other_swimmer_id = db.add_swimmer(
+        "Bea", None, "Test", "2012-05-06", "F", club_id, country_id
+    )
     meet_id = db.add_meet("Test Meet", "2026-05-30", country_id)
+    other_meet_id = db.add_meet("Other Meet", "2026-05-30", country_id)
+    relays_metres = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1]
     make_v1_performance_tables()
     set_schema_version(1)
     return {
         "swimmer": swimmer_id,
+        "other_swimmer": other_swimmer_id,
         "meet": meet_id,
-        "relay_metres": [
-            d for d in db.list_disciplines_metres() if d["is_relay"] == 1
-        ][0]["id"],
+        "other_meet": other_meet_id,
+        "relay_metres": relays_metres[0]["id"],
+        "other_relay_metres": relays_metres[1]["id"],
         "relay_yards": [
             d for d in db.list_disciplines_yards() if d["is_relay"] == 1
         ][0]["id"],
@@ -1264,14 +1271,15 @@ def v1_db(tmp_path, monkeypatch):
 
 def add_v1_performance(ids, unit, discipline, time_cs, is_relay_leg=0,
                        leg_number=None, is_mixed_mf=0, points=None, notes=None,
-                       date="2026-05-30", session=None):
+                       date="2026-05-30", session=None, swimmer="swimmer",
+                       meet="meet"):
     """Insert a performance into a version 1 table, bypassing db.py."""
     conn = sqlite3.connect(db.DB_PATH)
     cursor = conn.execute(
         f"""INSERT INTO performances_{unit} (swimmer_id, meet_id,
         discipline_{unit}_id, time_cs, date, session, is_relay_leg, leg_number,
         is_mixed_mf, points, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (ids["swimmer"], ids["meet"], ids[discipline], time_cs, date, session,
+        (ids[swimmer], ids[meet], ids[discipline], time_cs, date, session,
          is_relay_leg, leg_number, is_mixed_mf, points, notes),
     )
     conn.commit()
@@ -1371,6 +1379,68 @@ def test_upgrade_2_different_session_not_merged(v1_db):
     assert len(read_performances("metres")) == 2
 
 
+def assert_not_merged(rows):
+    """A team result and a leg that must stay two entries, each unchanged."""
+    assert len(rows) == 2
+    assert [r["time_cs"] for r in rows] == [None, 3112]
+    assert [r["team_time_cs"] for r in rows] == [12530, None]
+
+
+def test_upgrade_2_different_swimmer_not_merged(v1_db):
+    add_v1_performance(v1_db, "metres", "relay_metres", 12530,
+                       swimmer="other_swimmer")
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    assert_not_merged(read_performances("metres"))
+
+
+def test_upgrade_2_different_meet_not_merged(v1_db):
+    add_v1_performance(v1_db, "metres", "relay_metres", 12530, meet="other_meet")
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    assert_not_merged(read_performances("metres"))
+
+
+def test_upgrade_2_different_discipline_not_merged(v1_db):
+    add_v1_performance(v1_db, "metres", "other_relay_metres", 12530)
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    assert_not_merged(read_performances("metres"))
+
+
+def test_upgrade_2_different_date_not_merged(v1_db):
+    add_v1_performance(v1_db, "metres", "relay_metres", 12530, date="2026-05-31")
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    assert_not_merged(read_performances("metres"))
+
+
+def test_upgrade_2_two_team_results_not_merged(v1_db):
+    add_v1_performance(v1_db, "metres", "relay_metres", 12530)
+    add_v1_performance(v1_db, "metres", "relay_metres", 12601)
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    rows = read_performances("metres")
+    assert len(rows) == 3
+    assert [r["time_cs"] for r in rows] == [None, None, 3112]
+    assert [r["team_time_cs"] for r in rows] == [12530, 12601, None]
+
+
+def test_upgrade_2_merged_pair_without_notes_has_no_notes(v1_db):
+    add_v1_performance(v1_db, "metres", "relay_metres", 12530)
+    add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
+                       leg_number=2)
+    db.init_db()
+    rows = read_performances("metres")
+    assert len(rows) == 1
+    assert rows[0]["notes"] is None
+
+
 def test_upgrade_2_individual_swim_unchanged(v1_db):
     add_v1_performance(v1_db, "metres", "individual_metres", 6345, points=500)
     db.init_db()
@@ -1467,3 +1537,39 @@ def test_entry_without_any_time_refused(test_db):
             swimmer_id, meet_id, relay["id"], None, "2026-01-01"
         )
     assert db.list_performances_yards(swimmer_id) == []
+
+
+def test_relay_entry_with_team_time_only_yards(test_db):
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
+    db.add_performance_yards(
+        swimmer_id, meet_id, relay["id"], None, "2026-01-01",
+        is_mixed_mf=1, team_time_cs=10345, team_members="Bea, Carla, Dina"
+    )
+    results = db.list_performances_yards(swimmer_id)
+    assert len(results) == 1
+    assert results[0]["time_cs"] is None
+    assert results[0]["team_time_cs"] == 10345
+    assert results[0]["team_members"] == "Bea, Carla, Dina"
+    assert results[0]["is_mixed_mf"] == 1
+    assert results[0]["is_relay"] == 1
+
+
+def test_entry_without_any_time_refused_metres(test_db):
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
+    with pytest.raises(sqlite3.IntegrityError):
+        db.add_performance_metres(
+            swimmer_id, meet_id, relay["id"], None, "2026-01-01"
+        )
+    assert db.list_performances_metres(swimmer_id) == []
