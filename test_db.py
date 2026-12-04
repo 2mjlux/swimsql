@@ -857,7 +857,8 @@ def test_update_performance_metres(test_db):
         swimmer_id, meet_id, discipline_id, 6345, "2026-01-01"
     )
     db.update_performance_metres(
-        performance_id, other_meet_id, 6300, "2026-03-01", "PM", 700, "new notes"
+        performance_id, other_meet_id, 6300, "2026-03-01", "PM", 700, "new notes",
+        None, 0, None, None
     )
     performance = db.list_performances_metres(swimmer_id)[0]
     assert performance["meet_id"] == other_meet_id
@@ -882,7 +883,8 @@ def test_update_performance_yards(test_db):
         swimmer_id, meet_id, discipline_id, 6345, "2026-01-01"
     )
     db.update_performance_yards(
-        performance_id, other_meet_id, 6300, "2026-03-01", "AM", 500, "yards notes"
+        performance_id, other_meet_id, 6300, "2026-03-01", "AM", 500, "yards notes",
+        None, 0, None, None
     )
     performance = db.list_performances_yards(swimmer_id)[0]
     assert performance["meet_id"] == other_meet_id
@@ -891,6 +893,67 @@ def test_update_performance_yards(test_db):
     assert performance["session"] == "AM"
     assert performance["points"] == 500
     assert performance["notes"] == "yards notes"
+
+
+def relay_entry_with_team_time_only(unit):
+    """Add a swimmer, a meet and a team-time-only relay entry; return their ids."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Test", None, "Swimmer", "2000-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("First Meet", "2026-01-01", country_id)
+    if unit == "metres":
+        relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
+        add = db.add_performance_metres
+    else:
+        relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
+        add = db.add_performance_yards
+    performance_id = add(
+        swimmer_id, meet_id, relay["id"], None, "2026-01-01", team_time_cs=12530
+    )
+    return swimmer_id, meet_id, performance_id
+
+
+def test_update_relay_fields_metres(test_db):
+    """Guards against the metres update losing or ignoring a relay detail."""
+    swimmer_id, meet_id, performance_id = relay_entry_with_team_time_only("metres")
+    db.update_performance_metres(
+        performance_id, meet_id, 3112, "2026-01-01", "PM", 412, "final",
+        2, 1, 12400, "Bea, Carla, Dina"
+    )
+    performance = db.list_performances_metres(swimmer_id)[0]
+    assert performance["time_cs"] == 3112
+    assert performance["leg_number"] == 2
+    assert performance["is_mixed_mf"] == 1
+    assert performance["team_time_cs"] == 12400
+    assert performance["team_members"] == "Bea, Carla, Dina"
+
+
+def test_update_relay_fields_yards(test_db):
+    """Guards against the yards update losing or ignoring a relay detail."""
+    swimmer_id, meet_id, performance_id = relay_entry_with_team_time_only("yards")
+    db.update_performance_yards(
+        performance_id, meet_id, 2512, "2026-01-01", "AM", None, None,
+        4, 0, 10345, "Ann, Ben"
+    )
+    performance = db.list_performances_yards(swimmer_id)[0]
+    assert performance["time_cs"] == 2512
+    assert performance["leg_number"] == 4
+    assert performance["is_mixed_mf"] == 0
+    assert performance["team_time_cs"] == 10345
+    assert performance["team_members"] == "Ann, Ben"
+
+
+def test_update_without_any_time_refused(test_db):
+    """Guards against an update removing both times (the CHECK rule)."""
+    swimmer_id, meet_id, performance_id = relay_entry_with_team_time_only("metres")
+    with pytest.raises(sqlite3.IntegrityError):
+        db.update_performance_metres(
+            performance_id, meet_id, None, "2026-01-01", None, None, None,
+            None, 0, None, None
+        )
+    assert db.list_performances_metres(swimmer_id)[0]["team_time_cs"] == 12530
 
 
 # --- Delete functions ---

@@ -99,8 +99,9 @@ def prompt_keep_time(label, current_cs):
     """
     Ask for a new time in MM:SS.cc format, showing the current one in brackets.
     Returns the time in centiseconds, or the current value if the user presses Enter.
+    An empty current time is shown as a dash.
     """
-    display = db.cs_to_time(current_cs)
+    display = db.cs_to_time(current_cs) if current_cs is not None else "-"
     while True:
         value = input(f"{label} (MM:SS.cc) [{display}]: ").strip()
         if not value:  # the user has pressed Enter
@@ -109,6 +110,24 @@ def prompt_keep_time(label, current_cs):
             return db.time_to_cs(value)
         except ValueError as e:  # time entered by the user is not in the right format
             print(f"  {e}")
+
+
+def prompt_keep_leg_number(current, optional):
+    """
+    Ask for a relay leg number from 1 to 4, showing the current one in brackets.
+    Enter keeps the current value; if there is none, Enter is accepted only when
+    the leg number is optional.
+    """
+    while True:
+        value = prompt_keep("Leg number (1-4)", current)
+        if value is None:
+            if optional:
+                return None
+            print("  A leg time needs a leg number. Please enter a number from 1 to 4.")
+            continue
+        if str(value).isdigit() and 1 <= int(value) <= 4:
+            return int(value)
+        print("  Please enter a number between 1 and 4.")
 
 
 def prompt_date(label, optional=False):
@@ -162,6 +181,23 @@ def confirm(question):
     """
     while True:
         answer = input(f"{question} (y/n): ").strip().lower()
+        if answer in ("y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("  Please enter y or n.")
+
+
+def confirm_keep(question, current):
+    """
+    Ask a yes/no question, showing the current answer in brackets. Returns True
+    for yes and False for no; Enter keeps the current answer.
+    """
+    display = "y" if current else "n"
+    while True:
+        answer = input(f"{question} (y/n) [{display}]: ").strip().lower()
+        if not answer:
+            return bool(current)
         if answer in ("y", "yes"):
             return True
         if answer in ("n", "no"):
@@ -1009,9 +1045,9 @@ def flow_edit_meet():
 
 def flow_edit_performance():
     """
-    Function for the user to edit a performance.
-    Swimmer and discipline are not editable: delete the performance and enter it
-    again instead.
+    Function for the user to edit a performance, including the relay details of
+    a relay entry. Swimmer and discipline are not editable: delete the
+    performance and enter it again instead.
     """
     print("--- Edit Performance ---")
     swimmers = db.list_swimmers()
@@ -1047,7 +1083,18 @@ def flow_edit_performance():
         return
     print("  Press Enter to keep the current value shown in brackets.")
     print("  To change swimmer or discipline, delete and re-enter instead.")
-    time_cs = prompt_keep_time("Time", performance["time_cs"])
+    leg_number = performance["leg_number"]
+    is_mixed_mf = performance["is_mixed_mf"]
+    team_time_cs = performance["team_time_cs"]
+    team_members = performance["team_members"]
+    if not performance["is_relay"]:
+        time_cs = prompt_keep_time("Time", performance["time_cs"])
+    else:
+        time_cs = prompt_keep_time("Leg time", performance["time_cs"])
+        leg_number = prompt_keep_leg_number(leg_number, optional=time_cs is None)
+        team_time_cs = prompt_keep_time("Team time", team_time_cs)
+        team_members = prompt_keep("Team members", team_members)
+        is_mixed_mf = 1 if confirm_keep("Mixed gender relay?", is_mixed_mf) else 0
     date = prompt_keep_date("Date", performance["date"])
     while True:
         session = prompt_keep("Session (AM or PM)", performance["session"])
@@ -1088,6 +1135,10 @@ def flow_edit_performance():
             session=session,
             points=points,
             notes=notes,
+            leg_number=leg_number,
+            is_mixed_mf=is_mixed_mf,
+            team_time_cs=team_time_cs,
+            team_members=team_members,
         )
     else:
         db.update_performance_yards(
@@ -1098,8 +1149,12 @@ def flow_edit_performance():
             session=session,
             points=points,
             notes=notes,
+            leg_number=leg_number,
+            is_mixed_mf=is_mixed_mf,
+            team_time_cs=team_time_cs,
+            team_members=team_members,
         )
-    updated = {"time_cs": time_cs, "team_time_cs": performance["team_time_cs"]}
+    updated = {"time_cs": time_cs, "team_time_cs": team_time_cs}
     print(f"  Performance {performance_time(updated)} successfully updated!")
 
 

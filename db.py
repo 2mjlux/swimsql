@@ -1333,18 +1333,31 @@ def update_swimmer(
 
 
 def update_performance_metres(
-    performance_metres_id, meet_id, time_cs, date, session, points, notes
+    performance_metres_id,
+    meet_id,
+    time_cs,
+    date,
+    session,
+    points,
+    notes,
+    leg_number,
+    is_mixed_mf,
+    team_time_cs,
+    team_members,
 ):
     """
-    Update meet, time, date, session, points and notes of a performance in a metres
-    pool.  Swimmer, discipline and relay details are not editable: changing them would
-    require re-running the full discipline cascade in cli.py, so a wrong entry is
-    deleted and re-entered instead.
+    Update a performance in a metres pool: meet, time, date, session, points,
+    notes and, for a relay entry, leg number, mixed flag, team time and team
+    members. All values are required, so that no relay detail is overwritten by
+    accident. Swimmer and discipline are not editable: changing them would
+    require re-running the full discipline cascade in cli.py, so a wrong entry
+    is deleted and re-entered instead.
     """
     with get_connection() as conn:
         conn.execute(
             "UPDATE performances_metres SET meet_id = ?, time_cs = ?, date = ?, "
-            "session = ?, points = ?, notes = ? WHERE id = ?",
+            "session = ?, points = ?, notes = ?, leg_number = ?, is_mixed_mf = ?, "
+            "team_time_cs = ?, team_members = ? WHERE id = ?",
             (
                 meet_id,
                 time_cs,
@@ -1352,24 +1365,41 @@ def update_performance_metres(
                 session,
                 points,
                 notes,
+                leg_number,
+                is_mixed_mf,
+                team_time_cs,
+                team_members,
                 performance_metres_id,
             ),
         )
 
 
 def update_performance_yards(
-    performance_yards_id, meet_id, time_cs, date, session, points, notes
+    performance_yards_id,
+    meet_id,
+    time_cs,
+    date,
+    session,
+    points,
+    notes,
+    leg_number,
+    is_mixed_mf,
+    team_time_cs,
+    team_members,
 ):
     """
-    Update meet, time, date, session, points and notes of a performance in a yards
-    pool.  Swimmer, discipline and relay details are not editable: changing them would
-    require re-running the full discipline cascade in cli.py, so a wrong entry is
-    deleted and re-entered instead.
+    Update a performance in a yards pool: meet, time, date, session, points,
+    notes and, for a relay entry, leg number, mixed flag, team time and team
+    members. All values are required, so that no relay detail is overwritten by
+    accident. Swimmer and discipline are not editable: changing them would
+    require re-running the full discipline cascade in cli.py, so a wrong entry
+    is deleted and re-entered instead.
     """
     with get_connection() as conn:
         conn.execute(
             "UPDATE performances_yards SET meet_id = ?, time_cs = ?, date = ?, "
-            "session = ?, points = ?, notes = ? WHERE id = ?",
+            "session = ?, points = ?, notes = ?, leg_number = ?, is_mixed_mf = ?, "
+            "team_time_cs = ?, team_members = ? WHERE id = ?",
             (
                 meet_id,
                 time_cs,
@@ -1377,6 +1407,10 @@ def update_performance_yards(
                 session,
                 points,
                 notes,
+                leg_number,
+                is_mixed_mf,
+                team_time_cs,
+                team_members,
                 performance_yards_id,
             ),
         )
