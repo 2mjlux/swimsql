@@ -11,7 +11,7 @@ SwimSQL lets you record and consult a swimmer's competition results from the ter
 
 **Features:**
 - Record meets and performances by discipline
-- Record relay team results and individual relay leg times
+- Record relays as one entry per swimmer: the swimmer's leg time and/or the team's time, the team members and whether the relay was mixed
 - Optionally record points associated with the performance
 - Filter results by discipline and year
 - View personal bests across all individual disciplines
@@ -94,7 +94,7 @@ format. The export contains four sheets:
 
 Athletes, family and friends can filter and sort the data using Collabora Online, LibreOffice, OpenOffice, or Excel.
 
-Relay leg times are labelled in the export: a leg shows for example as `4x50m Medley Relay (leg 1)`, a team result shows the plain discipline name.
+Relay entries are labelled in the export with the leg number when there is a leg time, and `mixed` for a mixed relay, for example `4x50m Medley Relay (leg 1, mixed)`. Team time and team members have their own columns.
 
 
 ## Database schema
@@ -110,14 +110,14 @@ SwimSQL uses a local SQLite database with the following structure:
 | `disciplines_metres` | Metre-based events (stroke, distance, pool), pre-seeded at first run |
 | `disciplines_yards` | Yard-based events (stroke, distance), pre-seeded at first run |
 | `meets` | Competitions (name, start and end date, location, country) |
-| `performances_metres` | Metre-based results linking swimmer, discipline, meet, date, session, time and optional relay leg details |
-| `performances_yards` | Yard-based results linking swimmer, discipline, meet, date, session, time and optional relay leg details |
+| `performances_metres` | Metre-based results linking swimmer, discipline, meet, date, session, time and optional relay details |
+| `performances_yards` | Yard-based results linking swimmer, discipline, meet, date, session, time and optional relay details |
 
 ### Notes
 
 - Times are stored as integers in **centiseconds** (hundredths of a second). A time of 1:23.45 is stored as 8345.
 - Metres and yards events are stored in separate tables as they represent different measurement systems with different standard distances.
-- Individual relay leg times are recorded directly in `performances_metres` and `performances_yards` with `is_relay_leg`, `leg_number` and `is_mixed_mf` fields. Relay legs are displayed with the leg number (and possibly `mixed` for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
+- A relay is recorded as one entry per swimmer in `performances_metres` or `performances_yards`, with the relay fields described below. It is displayed with the leg number (if there is a leg time) and `mixed` (for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
 
 ### Schema version and upgrades
 
@@ -148,14 +148,19 @@ pools <-- disciplines_metres <-- performances_metres --> meets --> countries
 - `performances_yards` link a `swimmer`, `discipline_yards`, and `meet`
 - `meets` take place in a `country`
 
-### Relay leg fields in performances tables
+### Relay fields in performances tables
 
-When recording an individual relay leg time, the following additional
-fields are populated in `performances_metres` or `performances_yards`:
+A relay entry uses these fields of `performances_metres` or `performances_yards`:
 
-- `is_relay_leg` - 1 if this time was swum during a relay leg
-- `leg_number` - position in the relay (1-4); leg 1 = standing start (time may count as individual record), legs 2-4 = flying start (time cannot count for individual records)
+- `time_cs` - the swimmer's leg time; optional for a relay entry
+- `leg_number` - position in the relay (1-4); required with a leg time, optional without. Leg 1 = standing start (time may count as individual record), legs 2-4 = flying start (time cannot count for individual records)
 - `is_mixed_mf` - 1 if mixed gender relay. Leg 1 of a non-mixed relay may count as an individual record. Leg 1 of a mixed relay cannot count for records under European Aquatics rules. Source: https://europeanaquatics.org/wp-content/uploads/2025/10/GENERAL-EVENT-RULES-sept-2025.pdf
+- `team_time_cs` - the team's time; optional
+- `team_members` - the swimmer's teammates, free text; optional
+
+At least one of `time_cs` and `team_time_cs` is required: the database refuses an entry with neither (a `CHECK` constraint).
+
+Databases from v1.1.0 recorded a team result and a leg as two separate performances. The upgrade to schema version 2 converts them: where a swimmer has exactly one team result and one leg for the same meet, discipline, date and session, the two become one entry (the team result's points, the notes of both); any other relay performance becomes an entry of its own.
 
 
 ## Known limitations
@@ -164,7 +169,7 @@ SwimSQL v1.1.0 supports the full set of create, read, update and delete operatio
 
 **Editing**
 - A performance's swimmer and discipline cannot be edited. To correct either, delete the performance and enter it again.
-- An optional field (middle name, notes, session, end date, location) cannot be cleared once it has a value; pressing Enter keeps the current value.
+- An optional field (middle name, notes, session, end date, location, and a relay entry's leg time, team time and team members) cannot be cleared once it has a value; pressing Enter keeps the current value.
 
 **Input**
 - Text prompts (names, dates, times) cannot be cancelled with `0`; only list selections can.
@@ -174,7 +179,8 @@ SwimSQL v1.1.0 supports the full set of create, read, update and delete operatio
 **Relays**
 - Men's, women's and mixed relays share one discipline per relay event, although they are separate events under World Aquatics rules. Whether a relay was mixed is recorded on each performance instead.
 - Relay discipline names do not include the pool size.
-- Relay legs are recorded as individual performances and cannot be linked together into a single team result.
+- Each swimmer's relay entry stands on its own: teammates are not linked. If two swimmers of the same relay are recorded, each gets an entry, with the team time entered for each.
+- Only the standard relay events can be selected. An event that is not in the list, such as an 8x50m freestyle relay, is recorded under the relay with the same stroke and total distance (4x100m freestyle relay), with the team time only and the note `8x50m`.
 
 
 ## Testing
@@ -196,7 +202,8 @@ SwimSQL uses pytest for automated testing of the database layer (`db.py`), which
 - **Dependency counts** - counts combine metres and yards performances, and are filtered to the requested club, swimmer or meet
 - **Personal bests** - correct fastest time returned across multiple meets, including duplicate times at different meets
 - **Filters** - discipline filter and year filter for list functions
-- **Relay fields** - `is_relay_leg`, `leg_number`, `is_mixed_mf` stored correctly
+- **Relay fields** - leg time, leg number, mixed flag, team time and team members stored, read back and updated; an entry with team time only; an entry with neither time refused, also by an update
+- **Relay upgrade** - a v1.1.0 team result and leg merged into one entry (metres and yards); team results, legs and individual swims converted; entries that differ in swimmer, meet, discipline, date or session, or groups that are not exactly one pair, left separate; a failure during the upgrade undone completely
 - **Points** - stored and retrieved correctly, `None` when not entered
 - **Swimmer names** - with and without middle name
 - **Data integrity** - foreign key constraints enforced
@@ -206,7 +213,7 @@ Each test runs against its own temporary database, so tests never touch real dat
 
 ### Coverage
 
-72 automated tests covering 100% of `db.py` statements.
+97 automated tests covering 100% of `db.py` statements.
 
 `cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards.
 
@@ -302,13 +309,18 @@ You will be presented with a welcome screen followed by the main menu:
 
 ### Recording relays
 
-A relay requires two or three separate entries:
+A relay is one entry per swimmer. Select the relay discipline (for relays, the team's total distance), then enter:
 
-**1. The team result**: select the relay discipline, answer `n` to "individual relay leg time?", enter the team's total time and the team's points.
+- **Leg time**: the swimmer's own split, or Enter if only the team time is known.
+- **Leg number** (1-4): required with a leg time, optional without.
+- **Team time**: optional with a leg time, required without.
+- **Team members**: optional, free text, so teammates need not be in the database.
+- **Mixed gender relay?** y or n.
+- **Points**: the team's points as published on the result sheet, if any.
 
-**2. The swimmer's leg**: same discipline and meet, answer `y`, enter the leg number (1-4), whether the relay was mixed, and the swimmer's split time. Legs have no points of their own.
+All of these can be changed later in Edit.
 
-**3. Only for an eligible leg 1**: under European Aquatics rules, a standing-start leg 1 in a non-mixed relay may count as an individual time. To have it compete for a personal best, enter it a third time under the **individual** discipline it was actually swum in (e.g. `50m Backstroke` for the backstroke leg of a medley relay), with a note recording its origin. Legs 2-4 are flying starts and are never eligible.
+**Only for an eligible leg 1**: under European Aquatics rules, a standing-start leg 1 in a non-mixed relay may count as an individual time. To have it compete for a personal best, enter it a second time under the **individual** discipline it was actually swum in (e.g. `50m Backstroke` for the backstroke leg of a medley relay), with a note recording its origin. Legs 2-4 are flying starts and are never eligible.
 
 For medley relays, select `Medley` as the stroke - not the stroke of the leg. Leg order is 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle.
 
