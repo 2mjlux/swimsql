@@ -712,22 +712,12 @@ def flow_list_performances():
         return
     rows = []
     for r in results:
-        # build discipline_label in order to add leg information
-        # to the display of relay results
-        discipline_label = r["discipline"]
-        details = []
-        if r["leg_number"] is not None:
-            details.append(f"leg {r['leg_number']}")
-        if r["is_relay"] and r["is_mixed_mf"]:
-            details.append("mixed")
-        if details:
-            discipline_label = f"{discipline_label} ({', '.join(details)})"
         rows.append(
             [
                 r["swimmer"],
                 r["meet"],
                 r["date"],
-                discipline_label,
+                discipline_label(r),
                 db.cs_to_time(r["time_cs"]),
                 db.cs_to_time(r["team_time_cs"]),
                 r["points"] if r["points"] is not None else "",
