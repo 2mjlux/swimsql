@@ -8,6 +8,9 @@ from tabulate import tabulate
 from pathlib import Path
 from datetime import datetime
 
+# Number of matches search_from_list() lists without asking for more words.
+MAX_SHOWN = 20
+
 
 # Helper functions
 def prompt(label, optional=False):
@@ -225,40 +228,62 @@ def select_from_list(items, label_fn, title):
         print("  Invalid choice, please try again.")
 
 
-def search_from_list(items, label_fn, title, current=None):
+def search_from_list(items, label_fn, title, current=None, example=None):
     """
-    Display a filtered list of items containing letter(s) typed by the user.  Return
-    the item the user picks.  Returns None if the user cancels with 0.  Pressing Enter
-    lists all items, or, if a current value is available, keeps it and returns it
-    unchanged.
+    Let the user pick an item by typing words. An item matches if its label
+    contains every word typed, in any order and in any case. Up to MAX_SHOWN
+    matches are listed for selection; with more, the user can add a word or
+    press Enter to list them all. One match is selected directly.
+    Pressing Enter without typing lists all items, or, if a current value is
+    available, keeps it and returns it unchanged. Returns None if the user
+    cancels with 0. The optional example (e.g. "2026 long free") is shown in
+    the prompt.
     """
     print(title)
+    hint = f" (e.g. {example})" if example else ""
     if current is not None:
         print(f"  Current: {label_fn(current)}")
-        prompt = "Type letters to search, press Enter to keep, or 0 to cancel: "
-    else:
-        prompt = "Type letters to search, press Enter to list all, or 0 to cancel: "
     print("  0. Cancel")
+    too_many = None  # matches of the last search, if there were too many to show
     while True:
-        search = input(prompt).strip().lower()
+        if too_many is not None:
+            enter = "list them all"
+        elif current is not None:
+            enter = "keep"
+        else:
+            enter = "list all"
+        search = input(
+            f"Type words to search{hint}, press Enter to {enter}, or 0 to cancel: "
+        ).strip().lower()
         if search == "0":
             return None  # selection cancelled
-        if not search and current is not None:
-            print(f"  Kept: {label_fn(current)}")
-            return current
-        filtered = [item for item in items if search in label_fn(item).lower()]
+        if not search:
+            if too_many is not None:
+                return select_from_list(too_many, label_fn, title)
+            if current is not None:
+                print(f"  Kept: {label_fn(current)}")
+                return current
+            return select_from_list(items, label_fn, title)
+        words = search.split()
+        filtered = [
+            item
+            for item in items
+            if all(word in label_fn(item).lower() for word in words)
+        ]
+        too_many = None
         if not filtered:
-            print("  No items containing those letter(s). Try again.")
+            print("  Nothing contains all of those words. Try again.")
         elif len(filtered) == 1:
             print(f"  Selected: {label_fn(filtered[0])}")
             return filtered[0]
-        elif len(filtered) <= 5:
+        elif len(filtered) <= MAX_SHOWN:
             return select_from_list(filtered, label_fn, title)
         else:
             print(
-                f"  {len(filtered)} results found. "
-                "Type more letters to narrow down to 5 or less."
+                f"  {len(filtered)} results found. Add a word to narrow down, "
+                "or press Enter to list them all."
             )
+            too_many = filtered
 
 
 def select_discipline_metres():
@@ -561,7 +586,10 @@ def flow_add_performance():
         discipline_yards_id = discipline["id"]
 
     meet = search_from_list(
-        meets, lambda m: f"{m['date_start']} - {m['name']}", "Select meet"
+        meets,
+        lambda m: f"{m['date_start']} - {m['name']}",
+        "Select meet",
+        example="2026 open",
     )
     if meet is None:
         print("  Cancelled. No performance added.")
@@ -1008,7 +1036,10 @@ def flow_edit_meet():
         print("  No meets found.")
         return
     meet = search_from_list(
-        meets, lambda m: f"{m['date_start']} - {m['name']}", "Select meet"
+        meets,
+        lambda m: f"{m['date_start']} - {m['name']}",
+        "Select meet",
+        example="2026 open",
     )
     if meet is None:
         print("  Cancelled. No changes made.")
@@ -1077,6 +1108,7 @@ def flow_edit_performance():
             f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
+        example="2026 long free",
     )
     if performance is None:
         print("  Cancelled. No changes made.")
@@ -1119,6 +1151,7 @@ def flow_edit_performance():
         lambda m: f"{m['date_start']} - {m['name']}",
         "Select meet",
         current_meet,
+        example="2026 open",
     )
     if meet is None:
         print("  Cancelled. No changes made.")
@@ -1277,6 +1310,7 @@ def flow_delete_meet():
         meets,
         lambda m: f"{m['date_start']} - {m['name']}",
         "Select meet",
+        example="2026 open",
     )
     if meet is None:
         print("  Cancelled. No meet deleted.")
@@ -1329,6 +1363,7 @@ def flow_delete_performance():
             f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
+        example="2026 long free",
     )
     if performance is None:
         print("  Cancelled. No performance deleted.")
