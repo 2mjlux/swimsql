@@ -1699,7 +1699,11 @@ def test_new_database_names_show_pool_length(test_db):
 
 
 def test_upgrade_3_gives_names_of_new_database(tmp_path, monkeypatch):
-    """Guards against upgraded names that differ from those of a new database."""
+    """
+    Guards against an upgrade that gives names other than a new database's:
+    relay names changed as well (they must stay as they are), the pool's full
+    name instead of its length, or new databases still seeded with the old names.
+    """
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
     db.init_db()
     new_names = [(d["id"], d["name"]) for d in db.list_disciplines_metres()]
