@@ -268,6 +268,96 @@ def test_relays_excluded_from_all_personal_bests_yards(test_db):
     assert bests[0]["best_cs"] == 5500
 
 
+def test_personal_best_duplicate_time(test_db):
+    countries = db.list_countries()
+    country_id = countries[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
+    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
+    disciplines = individual_disciplines_metres()
+    discipline_id = disciplines[0]["id"]
+    # same time at two different meets
+    db.add_performance_metres(
+        swimmer_id, meet_id_1, discipline_id, 6200, "2026-01-01"
+    )
+    db.add_performance_metres(
+        swimmer_id, meet_id_2, discipline_id, 6200, "2026-02-01"
+    )
+    # personal best returns one entry
+    bests = db.get_personal_bests_metres(swimmer_id)
+    assert len(bests) == 1
+    assert bests[0]["best_cs"] == 6200
+    # get_performance_by_time returns both occurrences
+    performances = db.get_performance_by_time_metres(
+        swimmer_id, discipline_id, 6200
+    )
+    assert len(performances) == 2
+
+
+def test_personal_bests_empty(test_db):
+    countries = db.list_countries()
+    country_id = countries[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    bests = db.get_personal_bests_metres(swimmer_id)
+    assert len(bests) == 0
+
+
+def test_get_all_personal_bests_metres(test_db):
+    countries = db.list_countries()
+    country_id = countries[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    # two different meets
+    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
+    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
+    disciplines = individual_disciplines_metres()
+    discipline_id = disciplines[0]["id"]
+    # slower time at first meet
+    db.add_performance_metres(
+        swimmer_id, meet_id_1, discipline_id, 6345, "2026-01-01"
+    )
+    # faster time at second meet
+    db.add_performance_metres(
+        swimmer_id, meet_id_2, discipline_id, 6200, "2026-02-01"
+    )
+    bests = db.get_all_personal_bests_metres()
+    assert len(bests) == 1
+    assert bests[0]["best_cs"] == 6200
+
+
+def test_get_all_personal_bests_yards(test_db):
+    countries = db.list_countries()
+    country_id = countries[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    # two different meets
+    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
+    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
+    disciplines = individual_disciplines_yards()
+    discipline_id = disciplines[0]["id"]
+    # faster time at first meet
+    db.add_performance_yards(
+        swimmer_id, meet_id_1, discipline_id, 5200, "2026-01-01"
+    )
+    # slower time at second meet
+    db.add_performance_yards(
+        swimmer_id, meet_id_2, discipline_id, 5500, "2026-02-01"
+    )
+    bests = db.get_all_personal_bests_yards()
+    assert len(bests) == 1
+    assert bests[0]["best_cs"] == 5200
+
+
 # --- Points tests ---
 
 def test_add_performance_with_points(test_db):
@@ -287,6 +377,24 @@ def test_add_performance_with_points(test_db):
     results = db.list_performances_metres(swimmer_id)
     assert len(results) == 1
     assert results[0]["points"] == 542
+
+
+def test_performance_without_points_stores_none(test_db):
+    countries = db.list_countries()
+    country_id = countries[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    disciplines = db.list_disciplines_metres()
+    discipline_id = disciplines[0]["id"]
+    db.add_performance_metres(
+        swimmer_id, meet_id, discipline_id, 6345, "2026-01-01"
+    )
+    results = db.list_performances_metres(swimmer_id)
+    assert len(results) == 1
+    assert results[0]["points"] is None
 
 
 # --- Yards performance tests ---
@@ -454,15 +562,26 @@ def test_get_performance_by_time_metres(test_db):
     assert results[0]["notes"] == "Test note"
 
 
-def test_personal_bests_empty(test_db):
+def test_get_performance_by_time_yards(test_db):
     countries = db.list_countries()
     country_id = countries[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
         "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
     )
-    bests = db.get_personal_bests_metres(swimmer_id)
-    assert len(bests) == 0
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    disciplines = db.list_disciplines_yards()
+    discipline_id = disciplines[0]["id"]
+    db.add_performance_yards(
+        swimmer_id, meet_id, discipline_id, 5500, "2026-01-01",
+        session="PM", notes="Test note yards"
+    )
+    results = db.get_performance_by_time_yards(
+        swimmer_id, discipline_id, 5500
+    )
+    assert len(results) == 1
+    assert results[0]["session"] == "PM"
+    assert results[0]["notes"] == "Test note yards"
 
 
 # --- Swimmer name tests ---
@@ -510,75 +629,6 @@ def test_add_performance_invalid_swimmer(test_db):
         db.add_performance_metres(
             999, meet_id, discipline_id, 6345, "2026-01-01"
         )
-
-
-# --- Year filter test ---
-
-def test_list_performances_year_filter(test_db):
-    countries = db.list_countries()
-    country_id = countries[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Andrew", None, "Smith", "2009-01-02", "M", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    disciplines = db.list_disciplines_metres()
-    discipline_id = disciplines[0]["id"]
-    # add two performances in different years
-    db.add_performance_metres(
-        swimmer_id, meet_id, discipline_id, 6345, "2025-01-01"
-    )
-    db.add_performance_metres(
-        swimmer_id, meet_id, discipline_id, 6200, "2026-01-01"
-    )
-    # filter by 2026 — should return only one result
-    results = db.list_performances_metres(swimmer_id, year=2026)
-    assert len(results) == 1
-    assert results[0]["date"] == "2026-01-01"
-
-
-# --- Points tests ---
-
-def test_performance_without_points_stores_none(test_db):
-    countries = db.list_countries()
-    country_id = countries[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    disciplines = db.list_disciplines_metres()
-    discipline_id = disciplines[0]["id"]
-    db.add_performance_metres(
-        swimmer_id, meet_id, discipline_id, 6345, "2026-01-01"
-    )
-    results = db.list_performances_metres(swimmer_id)
-    assert len(results) == 1
-    assert results[0]["points"] is None
-
-
-# --- get_performance_by_time_yards test ---
-
-def test_get_performance_by_time_yards(test_db):
-    countries = db.list_countries()
-    country_id = countries[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    disciplines = db.list_disciplines_yards()
-    discipline_id = disciplines[0]["id"]
-    db.add_performance_yards(
-        swimmer_id, meet_id, discipline_id, 5500, "2026-01-01",
-        session="PM", notes="Test note yards"
-    )
-    results = db.get_performance_by_time_yards(
-        swimmer_id, discipline_id, 5500
-    )
-    assert len(results) == 1
-    assert results[0]["session"] == "PM"
-    assert results[0]["notes"] == "Test note yards"
 
 
 # --- list_all_performances tests ---
@@ -681,83 +731,27 @@ def test_list_performances_yards_discipline_filter(test_db):
     assert results[0]["time_cs"] == 4800
 
 
-def test_get_all_personal_bests_metres(test_db):
+def test_list_performances_year_filter(test_db):
     countries = db.list_countries()
     country_id = countries[0]["id"]
     club_id = db.add_club("Test Club", country_id)
     swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+        "Andrew", None, "Smith", "2009-01-02", "M", club_id, country_id
     )
-    # two different meets
-    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
-    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
-    disciplines = individual_disciplines_metres()
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    disciplines = db.list_disciplines_metres()
     discipline_id = disciplines[0]["id"]
-    # slower time at first meet
+    # add two performances in different years
     db.add_performance_metres(
-        swimmer_id, meet_id_1, discipline_id, 6345, "2026-01-01"
-    )
-    # faster time at second meet
-    db.add_performance_metres(
-        swimmer_id, meet_id_2, discipline_id, 6200, "2026-02-01"
-    )
-    bests = db.get_all_personal_bests_metres()
-    assert len(bests) == 1
-    assert bests[0]["best_cs"] == 6200
-
-
-def test_get_all_personal_bests_yards(test_db):
-    countries = db.list_countries()
-    country_id = countries[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    # two different meets
-    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
-    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
-    disciplines = individual_disciplines_yards()
-    discipline_id = disciplines[0]["id"]
-    # faster time at first meet
-    db.add_performance_yards(
-        swimmer_id, meet_id_1, discipline_id, 5200, "2026-01-01"
-    )
-    # slower time at second meet
-    db.add_performance_yards(
-        swimmer_id, meet_id_2, discipline_id, 5500, "2026-02-01"
-    )
-    bests = db.get_all_personal_bests_yards()
-    assert len(bests) == 1
-    assert bests[0]["best_cs"] == 5200
-
-
-def test_personal_best_duplicate_time(test_db):
-    countries = db.list_countries()
-    country_id = countries[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id_1 = db.add_meet("Meet One", "2026-01-01", country_id)
-    meet_id_2 = db.add_meet("Meet Two", "2026-02-01", country_id)
-    disciplines = individual_disciplines_metres()
-    discipline_id = disciplines[0]["id"]
-    # same time at two different meets
-    db.add_performance_metres(
-        swimmer_id, meet_id_1, discipline_id, 6200, "2026-01-01"
+        swimmer_id, meet_id, discipline_id, 6345, "2025-01-01"
     )
     db.add_performance_metres(
-        swimmer_id, meet_id_2, discipline_id, 6200, "2026-02-01"
+        swimmer_id, meet_id, discipline_id, 6200, "2026-01-01"
     )
-    # personal best returns one entry
-    bests = db.get_personal_bests_metres(swimmer_id)
-    assert len(bests) == 1
-    assert bests[0]["best_cs"] == 6200
-    # get_performance_by_time returns both occurrences
-    performances = db.get_performance_by_time_metres(
-        swimmer_id, discipline_id, 6200
-    )
-    assert len(performances) == 2
+    # filter by 2026 — should return only one result
+    results = db.list_performances_metres(swimmer_id, year=2026)
+    assert len(results) == 1
+    assert results[0]["date"] == "2026-01-01"
 
 
 def test_list_performances_yards_year_filter(test_db):
