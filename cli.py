@@ -232,8 +232,10 @@ def search_from_list(items, label_fn, title, current=None, example=None):
     """
     Let the user pick an item by typing words. An item matches if its label
     contains every word typed, in any order and in any case. Up to MAX_SHOWN
-    matches are listed for selection; with more, the user can add a word or
-    press Enter to list them all. One match is selected directly.
+    matches are listed for selection; one match is selected directly. With
+    more, the user can press Enter to list them all, or type more words, which
+    are searched for only within those matches; if that finds nothing, the next
+    search covers all items again.
     Pressing Enter without typing lists all items, or, if a current value is
     available, keeps it and returns it unchanged. Returns None if the user
     cancels with 0. The optional example (e.g. "2026 long free") is shown in
@@ -265,9 +267,11 @@ def search_from_list(items, label_fn, title, current=None, example=None):
                 return current
             return select_from_list(items, label_fn, title)
         words = search.split()
+        # after a too-broad search, the next one looks only within its matches
+        searched = too_many if too_many is not None else items
         filtered = [
             item
-            for item in items
+            for item in searched
             if all(word in label_fn(item).lower() for word in words)
         ]
         too_many = None
