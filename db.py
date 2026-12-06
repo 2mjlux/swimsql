@@ -635,7 +635,7 @@ def list_meets():
         return listing
 
 
-# Swimmers
+# Swimmers and clubs
 def add_swimmer(
     first_name, middle_name, last_name, date_of_birth, gender, club_id, country_id
 ):
@@ -1170,6 +1170,7 @@ def list_pools_metres():
         return listing
 
 
+# Counts for deletion safeguards
 def count_performances_for_swimmer(swimmer_id):
     """
     Count all performances (metres and yards) linked to a swimmer.
@@ -1214,6 +1215,7 @@ def count_swimmers_for_club(club_id):
         return row[0]
 
 
+# Delete
 def delete_swimmer(swimmer_id):
     """
     Delete a swimmer.
@@ -1279,6 +1281,7 @@ def delete_club(club_id):
         conn.execute("DELETE FROM clubs WHERE id = ?", (club_id,))
 
 
+# Update
 def update_club(club_id, name, country_id):
     """
     Update the details of a club.
