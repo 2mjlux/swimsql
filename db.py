@@ -87,155 +87,6 @@ def get_connection():
     return conn
 
 
-# Upgrade steps
-def _upgrade_to_1(conn):
-    """
-    Version 0 (v1.1.0) to version 1: no change to tables or data. This step
-    only marks an existing database as versioned.
-    """
-
-
-# Shape of the performance tables in schema version 2, used only by _upgrade_to_2.
-# Never change it: init_db() creates new databases in the current shape, and
-# later upgrade steps start from exactly this shape.
-_PERFORMANCES_V2_SQL = """
-    CREATE TABLE {table}(
-        id INTEGER PRIMARY KEY,
-        swimmer_id INTEGER NOT NULL,
-        meet_id INTEGER NOT NULL,
-        discipline_{unit}_id INTEGER NOT NULL,
-        time_cs INTEGER,
-        date TEXT NOT NULL,
-        session TEXT,
-        leg_number INTEGER,
-        is_mixed_mf INTEGER NOT NULL DEFAULT 0,
-        team_time_cs INTEGER,
-        team_members TEXT,
-        points INTEGER,
-        notes TEXT,
-        CONSTRAINT fk_performances_{unit}_swimmers
-            FOREIGN KEY(swimmer_id)
-            REFERENCES swimmers(id),
-        CONSTRAINT fk_performances_{unit}_meets
-            FOREIGN KEY(meet_id)
-            REFERENCES meets(id),
-        CONSTRAINT fk_performances_{unit}_disciplines_{unit}
-            FOREIGN KEY(discipline_{unit}_id)
-            REFERENCES disciplines_{unit}(id),
-        CONSTRAINT chk_performances_{unit}_time
-            CHECK (time_cs IS NOT NULL OR team_time_cs IS NOT NULL)
-    )
-"""
-
-
-def _upgrade_to_2(conn):
-    """
-    Version 1 to version 2: a relay becomes one entry per swimmer, with a
-    leg time and/or a team time. Both performance tables are rebuilt, then each
-    swimmer's pairs of team result and leg are merged.
-    """
-    for unit in ("metres", "yards"):
-        _rebuild_performances_v2(conn, unit)
-        _merge_relay_pairs_v2(conn, unit)
-
-
-def _rebuild_performances_v2(conn, unit):
-    """
-    Rebuild performances_<unit> in the version 2 shape. SQLite cannot make
-    time_cs optional in place (it has no command to remove NOT NULL), so the
-    rows move to a new table, which then replaces the old one. The new table
-    has no is_relay_leg column. On the way, a team result (relay discipline,
-    not a leg) moves its time from time_cs to team_time_cs.
-    """
-    table = f"performances_{unit}"
-    conn.execute(_PERFORMANCES_V2_SQL.format(table=f"{table}_new", unit=unit))
-    conn.execute(f"""
-        INSERT INTO {table}_new (id, swimmer_id, meet_id, discipline_{unit}_id,
-            time_cs, date, session, leg_number, is_mixed_mf, team_time_cs,
-            team_members, points, notes)
-        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id,
-            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
-                THEN NULL ELSE p.time_cs END,
-            p.date, p.session, p.leg_number, p.is_mixed_mf,
-            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
-                THEN p.time_cs ELSE NULL END,
-            NULL, p.points, p.notes
-        FROM {table} AS p
-        LEFT JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
-    """)
-    conn.execute(f"DROP TABLE {table}")
-    conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
-
-
-def _merge_relay_pairs_v2(conn, unit):
-    """
-    Merge a team result and a leg into one entry where a swimmer has exactly one
-    of each for the same meet, discipline, date and session. The leg entry keeps
-    its leg time, leg number and mixed flag and receives the team time; points
-    come from the team result if it has any, otherwise from the leg; notes are
-    combined, leg first. The team result is then deleted. Any other group of
-    relay entries stays as it is.
-    """
-    table = f"performances_{unit}"
-    rows = conn.execute(f"""
-        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id AS discipline,
-            p.date, p.session, p.time_cs, p.team_time_cs, p.points, p.notes
-        FROM {table} AS p
-        JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
-        WHERE d.is_relay = 1
-        ORDER BY p.id
-    """).fetchall()
-    groups = {}
-    for row in rows:
-        key = (
-            row["swimmer_id"],
-            row["meet_id"],
-            row["discipline"],
-            row["date"],
-            row["session"],
-        )
-        groups.setdefault(key, []).append(row)
-    for group in groups.values():
-        legs = [r for r in group if r["time_cs"] is not None]
-        teams = [r for r in group if r["time_cs"] is None]
-        if len(legs) != 1 or len(teams) != 1:
-            continue  # not exactly one pair: leave the entries as they are
-        leg, team = legs[0], teams[0]
-        points = team["points"] if team["points"] is not None else leg["points"]
-        notes = " / ".join(n for n in (leg["notes"], team["notes"]) if n) or None
-        conn.execute(
-            f"UPDATE {table} SET team_time_cs = ?, points = ?, notes = ? "
-            "WHERE id = ?",
-            (team["team_time_cs"], points, notes, leg["id"]),
-        )
-        conn.execute(f"DELETE FROM {table} WHERE id = ?", (team["id"],))
-
-
-# One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
-# from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
-# remove a released step: add a new one and raise SCHEMA_VERSION by one.
-# A step receives the open connection and must not commit or use
-# executescript() (which commits): _upgrade() commits each step as a whole.
-UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2]
-
-
-def _upgrade(conn, stored_version):
-    """
-    Run the upgrade steps from stored_version up to SCHEMA_VERSION, in order.
-    Each step and its new version number are committed together: if a step
-    fails, its changes are undone and the database keeps its last version.
-    """
-    for version in range(stored_version + 1, SCHEMA_VERSION + 1):
-        conn.execute("BEGIN")
-        try:
-            UPGRADE_STEPS[version - 1](conn)
-            conn.execute(f"PRAGMA user_version = {version}")
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-
-
 def init_db():
     """
     Create all tables if they do not exist.
@@ -393,6 +244,155 @@ def init_db():
         _seed_disciplines_metres(conn)
         _seed_disciplines_yards(conn)
     return backup_path
+
+
+# Upgrade steps
+def _upgrade_to_1(conn):
+    """
+    Version 0 (v1.1.0) to version 1: no change to tables or data. This step
+    only marks an existing database as versioned.
+    """
+
+
+# Shape of the performance tables in schema version 2, used only by _upgrade_to_2.
+# Never change it: init_db() creates new databases in the current shape, and
+# later upgrade steps start from exactly this shape.
+_PERFORMANCES_V2_SQL = """
+    CREATE TABLE {table}(
+        id INTEGER PRIMARY KEY,
+        swimmer_id INTEGER NOT NULL,
+        meet_id INTEGER NOT NULL,
+        discipline_{unit}_id INTEGER NOT NULL,
+        time_cs INTEGER,
+        date TEXT NOT NULL,
+        session TEXT,
+        leg_number INTEGER,
+        is_mixed_mf INTEGER NOT NULL DEFAULT 0,
+        team_time_cs INTEGER,
+        team_members TEXT,
+        points INTEGER,
+        notes TEXT,
+        CONSTRAINT fk_performances_{unit}_swimmers
+            FOREIGN KEY(swimmer_id)
+            REFERENCES swimmers(id),
+        CONSTRAINT fk_performances_{unit}_meets
+            FOREIGN KEY(meet_id)
+            REFERENCES meets(id),
+        CONSTRAINT fk_performances_{unit}_disciplines_{unit}
+            FOREIGN KEY(discipline_{unit}_id)
+            REFERENCES disciplines_{unit}(id),
+        CONSTRAINT chk_performances_{unit}_time
+            CHECK (time_cs IS NOT NULL OR team_time_cs IS NOT NULL)
+    )
+"""
+
+
+def _upgrade_to_2(conn):
+    """
+    Version 1 to version 2: a relay becomes one entry per swimmer, with a
+    leg time and/or a team time. Both performance tables are rebuilt, then each
+    swimmer's pairs of team result and leg are merged.
+    """
+    for unit in ("metres", "yards"):
+        _rebuild_performances_v2(conn, unit)
+        _merge_relay_pairs_v2(conn, unit)
+
+
+def _rebuild_performances_v2(conn, unit):
+    """
+    Rebuild performances_<unit> in the version 2 shape. SQLite cannot make
+    time_cs optional in place (it has no command to remove NOT NULL), so the
+    rows move to a new table, which then replaces the old one. The new table
+    has no is_relay_leg column. On the way, a team result (relay discipline,
+    not a leg) moves its time from time_cs to team_time_cs.
+    """
+    table = f"performances_{unit}"
+    conn.execute(_PERFORMANCES_V2_SQL.format(table=f"{table}_new", unit=unit))
+    conn.execute(f"""
+        INSERT INTO {table}_new (id, swimmer_id, meet_id, discipline_{unit}_id,
+            time_cs, date, session, leg_number, is_mixed_mf, team_time_cs,
+            team_members, points, notes)
+        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id,
+            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
+                THEN NULL ELSE p.time_cs END,
+            p.date, p.session, p.leg_number, p.is_mixed_mf,
+            CASE WHEN d.is_relay = 1 AND p.is_relay_leg = 0
+                THEN p.time_cs ELSE NULL END,
+            NULL, p.points, p.notes
+        FROM {table} AS p
+        LEFT JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
+    """)
+    conn.execute(f"DROP TABLE {table}")
+    conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+
+
+def _merge_relay_pairs_v2(conn, unit):
+    """
+    Merge a team result and a leg into one entry where a swimmer has exactly one
+    of each for the same meet, discipline, date and session. The leg entry keeps
+    its leg time, leg number and mixed flag and receives the team time; points
+    come from the team result if it has any, otherwise from the leg; notes are
+    combined, leg first. The team result is then deleted. Any other group of
+    relay entries stays as it is.
+    """
+    table = f"performances_{unit}"
+    rows = conn.execute(f"""
+        SELECT p.id, p.swimmer_id, p.meet_id, p.discipline_{unit}_id AS discipline,
+            p.date, p.session, p.time_cs, p.team_time_cs, p.points, p.notes
+        FROM {table} AS p
+        JOIN disciplines_{unit} AS d ON p.discipline_{unit}_id = d.id
+        WHERE d.is_relay = 1
+        ORDER BY p.id
+    """).fetchall()
+    groups = {}
+    for row in rows:
+        key = (
+            row["swimmer_id"],
+            row["meet_id"],
+            row["discipline"],
+            row["date"],
+            row["session"],
+        )
+        groups.setdefault(key, []).append(row)
+    for group in groups.values():
+        legs = [r for r in group if r["time_cs"] is not None]
+        teams = [r for r in group if r["time_cs"] is None]
+        if len(legs) != 1 or len(teams) != 1:
+            continue  # not exactly one pair: leave the entries as they are
+        leg, team = legs[0], teams[0]
+        points = team["points"] if team["points"] is not None else leg["points"]
+        notes = " / ".join(n for n in (leg["notes"], team["notes"]) if n) or None
+        conn.execute(
+            f"UPDATE {table} SET team_time_cs = ?, points = ?, notes = ? "
+            "WHERE id = ?",
+            (team["team_time_cs"], points, notes, leg["id"]),
+        )
+        conn.execute(f"DELETE FROM {table} WHERE id = ?", (team["id"],))
+
+
+# One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
+# from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
+# remove a released step: add a new one and raise SCHEMA_VERSION by one.
+# A step receives the open connection and must not commit or use
+# executescript() (which commits): _upgrade() commits each step as a whole.
+UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2]
+
+
+def _upgrade(conn, stored_version):
+    """
+    Run the upgrade steps from stored_version up to SCHEMA_VERSION, in order.
+    Each step and its new version number are committed together: if a step
+    fails, its changes are undone and the database keeps its last version.
+    """
+    for version in range(stored_version + 1, SCHEMA_VERSION + 1):
+        conn.execute("BEGIN")
+        try:
+            UPGRADE_STEPS[version - 1](conn)
+            conn.execute(f"PRAGMA user_version = {version}")
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
 
 
 # Seeding
