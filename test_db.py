@@ -354,6 +354,82 @@ def test_add_performance_with_relay_fields(test_db):
     assert results[0]["leg_number"] == 1
 
 
+def test_relay_entry_with_team_time_only_metres(test_db):
+    """Guards against the metres add function losing the team time or members."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
+    db.add_performance_metres(
+        swimmer_id, meet_id, relay["id"], None, "2026-01-01",
+        is_mixed_mf=1, team_time_cs=12530, team_members="Bea, Carla, Dina"
+    )
+    results = db.list_performances_metres(swimmer_id)
+    assert len(results) == 1
+    assert results[0]["time_cs"] is None
+    assert results[0]["team_time_cs"] == 12530
+    assert results[0]["team_members"] == "Bea, Carla, Dina"
+    assert results[0]["is_mixed_mf"] == 1
+    assert results[0]["is_relay"] == 1
+
+
+def test_relay_entry_with_team_time_only_yards(test_db):
+    """Guards against the yards add function losing the team time or members."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
+    db.add_performance_yards(
+        swimmer_id, meet_id, relay["id"], None, "2026-01-01",
+        is_mixed_mf=1, team_time_cs=10345, team_members="Bea, Carla, Dina"
+    )
+    results = db.list_performances_yards(swimmer_id)
+    assert len(results) == 1
+    assert results[0]["time_cs"] is None
+    assert results[0]["team_time_cs"] == 10345
+    assert results[0]["team_members"] == "Bea, Carla, Dina"
+    assert results[0]["is_mixed_mf"] == 1
+    assert results[0]["is_relay"] == 1
+
+
+def test_entry_without_any_time_refused_metres(test_db):
+    """Guards against a new metres table missing the CHECK rule."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
+    with pytest.raises(sqlite3.IntegrityError):
+        db.add_performance_metres(
+            swimmer_id, meet_id, relay["id"], None, "2026-01-01"
+        )
+    assert db.list_performances_metres(swimmer_id) == []
+
+
+def test_entry_without_any_time_refused_yards(test_db):
+    """Guards against a new yards table missing the CHECK rule."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
+    with pytest.raises(sqlite3.IntegrityError):
+        db.add_performance_yards(
+            swimmer_id, meet_id, relay["id"], None, "2026-01-01"
+        )
+    assert db.list_performances_yards(swimmer_id) == []
+
+
 # --- get_performance_by_time tests ---
 
 def test_get_performance_by_time_metres(test_db):
@@ -1293,7 +1369,7 @@ def test_failed_upgrade_step_is_undone(old_db, monkeypatch):
     assert [c["name"] for c in db.list_clubs()] == ["SC Test"]
 
 
-# --- Relays as one entry ---
+# --- Upgrade to version 2: relays as one entry ---
 
 @pytest.fixture
 def v1_db(tmp_path, monkeypatch):
@@ -1593,79 +1669,3 @@ def test_failed_upgrade_2_leaves_old_tables(v1_db, monkeypatch):
     conn.close()
     assert "performances_metres_new" not in tables
     assert "performances_yards_new" not in tables
-
-
-def test_relay_entry_with_team_time_only(test_db):
-    """Guards against the metres add function losing the team time or members."""
-    country_id = db.list_countries()[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
-    db.add_performance_metres(
-        swimmer_id, meet_id, relay["id"], None, "2026-01-01",
-        is_mixed_mf=1, team_time_cs=12530, team_members="Bea, Carla, Dina"
-    )
-    results = db.list_performances_metres(swimmer_id)
-    assert len(results) == 1
-    assert results[0]["time_cs"] is None
-    assert results[0]["team_time_cs"] == 12530
-    assert results[0]["team_members"] == "Bea, Carla, Dina"
-    assert results[0]["is_mixed_mf"] == 1
-    assert results[0]["is_relay"] == 1
-
-
-def test_entry_without_any_time_refused(test_db):
-    """Guards against a new yards table missing the CHECK rule."""
-    country_id = db.list_countries()[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
-    with pytest.raises(sqlite3.IntegrityError):
-        db.add_performance_yards(
-            swimmer_id, meet_id, relay["id"], None, "2026-01-01"
-        )
-    assert db.list_performances_yards(swimmer_id) == []
-
-
-def test_relay_entry_with_team_time_only_yards(test_db):
-    """Guards against the yards add function losing the team time or members."""
-    country_id = db.list_countries()[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    relay = [d for d in db.list_disciplines_yards() if d["is_relay"] == 1][0]
-    db.add_performance_yards(
-        swimmer_id, meet_id, relay["id"], None, "2026-01-01",
-        is_mixed_mf=1, team_time_cs=10345, team_members="Bea, Carla, Dina"
-    )
-    results = db.list_performances_yards(swimmer_id)
-    assert len(results) == 1
-    assert results[0]["time_cs"] is None
-    assert results[0]["team_time_cs"] == 10345
-    assert results[0]["team_members"] == "Bea, Carla, Dina"
-    assert results[0]["is_mixed_mf"] == 1
-    assert results[0]["is_relay"] == 1
-
-
-def test_entry_without_any_time_refused_metres(test_db):
-    """Guards against a new metres table missing the CHECK rule."""
-    country_id = db.list_countries()[0]["id"]
-    club_id = db.add_club("Test Club", country_id)
-    swimmer_id = db.add_swimmer(
-        "Alice", None, "Smith", "2010-01-01", "F", club_id, country_id
-    )
-    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
-    relay = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]
-    with pytest.raises(sqlite3.IntegrityError):
-        db.add_performance_metres(
-            swimmer_id, meet_id, relay["id"], None, "2026-01-01"
-        )
-    assert db.list_performances_metres(swimmer_id) == []
