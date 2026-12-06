@@ -117,6 +117,7 @@ SwimSQL uses a local SQLite database with the following structure:
 
 - Times are stored as integers in **centiseconds** (hundredths of a second). A time of 1:23.45 is stored as 8345.
 - Metres and yards events are stored in separate tables as they represent different measurement systems with different standard distances.
+- Metres discipline names include the pool length, e.g. `100m Freestyle (25m)`; relay names do not yet (see Known limitations).
 - A relay is recorded as one entry per swimmer in `performances_metres` or `performances_yards`, with the relay fields described below. It is displayed with the leg number (if there is a leg time) and `mixed` (for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
 
 ### Schema version and upgrades
@@ -204,6 +205,7 @@ SwimSQL uses pytest for automated testing of the database layer (`db.py`), which
 - **Filters** - discipline filter and year filter for list functions
 - **Relay fields** - leg time, leg number, mixed flag, team time and team members stored, read back and updated; an entry with team time only; an entry with neither time refused, also by an update
 - **Relay upgrade** - a v1.1.0 team result and leg merged into one entry (metres and yards); team results, legs and individual swims converted; entries that differ in swimmer, meet, discipline, date or session, or groups that are not exactly one pair, left separate; a failure during the upgrade undone completely
+- **Discipline names** - a new database names the individual metres disciplines with the pool length; the upgrade to schema version 3 gives an older database exactly the same names and leaves relay names unchanged
 - **Points** - stored and retrieved correctly, `None` when not entered
 - **Swimmer names** - with and without middle name
 - **Data integrity** - foreign key constraints enforced
@@ -213,7 +215,7 @@ Each test runs against its own temporary database, so tests never touch real dat
 
 ### Coverage
 
-97 automated tests covering 100% of `db.py` statements.
+99 automated tests covering 100% of `db.py` statements.
 
 `cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards.
 
