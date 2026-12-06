@@ -398,7 +398,7 @@ def select_discipline_yards():
 def discipline_label(row):
     """
     Return the discipline name, with relay information appended: the leg
-    number for a relay entry with a leg time, and "mixed" for a mixed relay.
+    number if one is recorded, and "mixed" for a mixed relay.
     """
     label = row["discipline"]
     details = []

@@ -118,7 +118,7 @@ SwimSQL uses a local SQLite database with the following structure:
 - Times are stored as integers in **centiseconds** (hundredths of a second). A time of 1:23.45 is stored as 8345.
 - Metres and yards events are stored in separate tables as they represent different measurement systems with different standard distances.
 - Metres discipline names include the pool length, e.g. `100m Freestyle (25m)`; relay names do not yet (see Known limitations).
-- A relay is recorded as one entry per swimmer in `performances_metres` or `performances_yards`, with the relay fields described below. It is displayed with the leg number (if there is a leg time) and `mixed` (for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
+- A relay is recorded as one entry per swimmer in `performances_metres` or `performances_yards`, with the relay fields described below. It is displayed with the leg number (if one is recorded) and `mixed` (for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
 
 ### Schema version and upgrades
 
