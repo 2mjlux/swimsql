@@ -1252,9 +1252,10 @@ def set_schema_version(version):
     conn.close()
 
 
-# Performance tables as v1.1.0 created them (schema versions 0 and 1). The
-# other tables have not changed since, so a current database with these two
-# tables put back is a faithful old database.
+# Performance tables as v1.1.0 created them (schema versions 0 and 1). Apart
+# from these two tables and the discipline names (make_long_discipline_names()),
+# nothing has changed since, so a current database with both put back is a
+# faithful old database.
 V1_PERFORMANCES_SQL = """
     CREATE TABLE performances_{unit}(
         id INTEGER PRIMARY KEY,
@@ -1286,6 +1287,23 @@ def make_v1_performance_tables():
     conn.close()
 
 
+def make_long_discipline_names():
+    """
+    Give the individual metres disciplines their names from before version 3,
+    with the pool's full name, e.g. "100m Freestyle (Short Course 25 Metres)".
+    """
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute("""
+        UPDATE disciplines_metres
+        SET name = distance || 'm ' || stroke || ' ('
+            || (SELECT name FROM pools WHERE pools.id = disciplines_metres.pool_id)
+            || ')'
+        WHERE is_relay = 0
+    """)
+    conn.commit()
+    conn.close()
+
+
 @pytest.fixture
 def old_db(tmp_path, monkeypatch):
     """
@@ -1298,6 +1316,7 @@ def old_db(tmp_path, monkeypatch):
     germany = [c for c in db.list_countries() if c["name"] == "Germany"][0]
     db.add_club("SC Test", germany["id"])
     make_v1_performance_tables()
+    make_long_discipline_names()
     set_schema_version(0)
     return tmp_path
 
@@ -1387,6 +1406,7 @@ def v1_db(tmp_path, monkeypatch):
     other_meet_id = db.add_meet("Other Meet", "2026-05-30", country_id)
     relays_metres = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1]
     make_v1_performance_tables()
+    make_long_discipline_names()
     set_schema_version(1)
     return {
         "swimmer": swimmer_id,
@@ -1664,3 +1684,27 @@ def test_failed_upgrade_2_leaves_old_tables(v1_db, monkeypatch):
     conn.close()
     assert "performances_metres_new" not in tables
     assert "performances_yards_new" not in tables
+
+
+# --- Upgrade to version 3: pool length in discipline names ---
+
+def test_new_database_names_show_pool_length(test_db):
+    """Guards against seeding the pool's full name instead of its length."""
+    names = [d["name"] for d in db.list_disciplines_metres()]
+    assert "100m Freestyle (25m)" in names
+    assert "100m Freestyle (50m)" in names
+    assert "100m Freestyle (33m)" in names
+    assert [n for n in names if "Course" in n] == []
+    assert "4x100m Freestyle Relay" in names
+
+
+def test_upgrade_3_gives_names_of_new_database(tmp_path, monkeypatch):
+    """Guards against upgraded names that differ from those of a new database."""
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
+    db.init_db()
+    new_names = [(d["id"], d["name"]) for d in db.list_disciplines_metres()]
+    make_long_discipline_names()
+    set_schema_version(2)
+    db.init_db()
+    upgraded_names = [(d["id"], d["name"]) for d in db.list_disciplines_metres()]
+    assert sorted(upgraded_names) == sorted(new_names)

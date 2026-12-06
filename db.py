@@ -15,7 +15,7 @@ DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
 # Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class DatabaseTooNewError(Exception):
@@ -370,12 +370,27 @@ def _merge_relay_pairs_v2(conn, unit):
         conn.execute(f"DELETE FROM {table} WHERE id = ?", (team["id"],))
 
 
+def _upgrade_to_3(conn):
+    """
+    Version 2 to version 3: individual metres disciplines show the pool length
+    instead of the pool's full name, e.g. "100m Freestyle (25m)" instead of
+    "100m Freestyle (Short Course 25 Metres)". Relay names stay as they are.
+    """
+    conn.execute("""
+        UPDATE disciplines_metres
+        SET name = distance || 'm ' || stroke || ' ('
+            || (SELECT length FROM pools WHERE pools.id = disciplines_metres.pool_id)
+            || 'm)'
+        WHERE is_relay = 0
+    """)
+
+
 # One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
 # from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
 # remove a released step: add a new one and raise SCHEMA_VERSION by one.
 # A step receives the open connection and must not commit or use
 # executescript() (which commits): _upgrade() commits each step as a whole.
-UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2]
+UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2, _upgrade_to_3]
 
 
 def _upgrade(conn, stored_version):
@@ -434,10 +449,13 @@ def _seed_disciplines_metres(conn):
     if conn.execute("SELECT COUNT(*) FROM disciplines_metres").fetchone()[0] > 0:
         return  # already seeded
 
-    # Build a pool name -> id lookup dictionary to avoid repeated SQL queries
-    pools = {
-        row["name"]: row["id"] for row in conn.execute("SELECT id, name FROM pools")
-    }
+    # Build pool name -> id and pool name -> length lookup dictionaries to avoid
+    # repeated SQL queries
+    pools = {}
+    pool_lengths = {}
+    for row in conn.execute("SELECT id, name, length FROM pools"):
+        pools[row["name"]] = row["id"]
+        pool_lengths[row["name"]] = row["length"]
 
     individual = [
         ("Freestyle", [25, 50, 100, 200, 400, 800, 1500]),
@@ -466,7 +484,7 @@ def _seed_disciplines_metres(conn):
 
             for pool_name in applicable_pools:
                 pool_id = pools[pool_name]
-                name = f"{distance}m {stroke} ({pool_name})"
+                name = f"{distance}m {stroke} ({pool_lengths[pool_name]}m)"
                 disciplines.append((name, stroke, distance, pool_id, 0))
 
     # Relay events are hard-coded rather than generated programmatically
