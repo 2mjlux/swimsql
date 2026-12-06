@@ -1518,6 +1518,13 @@ def test_upgrade_2_ambiguous_group_not_merged(v1_db):
     assert [r["team_time_cs"] for r in rows] == [12530, None, None]
 
 
+def assert_not_merged(rows):
+    """A team result and a leg that must stay two entries, each unchanged."""
+    assert len(rows) == 2
+    assert [r["time_cs"] for r in rows] == [None, 3112]
+    assert [r["team_time_cs"] for r in rows] == [12530, None]
+
+
 # The merge groups relay entries by swimmer, meet, discipline, date and session.
 # Each "different_..." test below changes exactly one of these values between a
 # team result and a leg and checks that nothing is merged; together they prove
@@ -1533,14 +1540,7 @@ def test_upgrade_2_different_session_not_merged(v1_db):
     add_v1_performance(v1_db, "metres", "relay_metres", 3112, is_relay_leg=1,
                        leg_number=1, session="PM")
     db.init_db()
-    assert len(read_performances("metres")) == 2
-
-
-def assert_not_merged(rows):
-    """A team result and a leg that must stay two entries, each unchanged."""
-    assert len(rows) == 2
-    assert [r["time_cs"] for r in rows] == [None, 3112]
-    assert [r["team_time_cs"] for r in rows] == [12530, None]
+    assert_not_merged(read_performances("metres"))
 
 
 def test_upgrade_2_different_swimmer_not_merged(v1_db):
