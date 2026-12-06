@@ -238,7 +238,7 @@ def search_from_list(items, label_fn, title, current=None, example=None):
     search covers all items again.
     Pressing Enter without typing lists all items, or, if a current value is
     available, keeps it and returns it unchanged. Returns None if the user
-    cancels with 0. The optional example (e.g. "2026 long free") is shown in
+    cancels with 0. The optional example (e.g. "2026 100 free") is shown in
     the prompt.
     """
     print(title)
@@ -1112,7 +1112,7 @@ def flow_edit_performance():
             f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
-        example="2026 long free",
+        example="2026 100 free",
     )
     if performance is None:
         print("  Cancelled. No changes made.")
@@ -1367,7 +1367,7 @@ def flow_delete_performance():
             f"{performance_time(p)}  {p['meet']}"
         ),
         "Select performance",
-        example="2026 long free",
+        example="2026 100 free",
     )
     if performance is None:
         print("  Cancelled. No performance deleted.")
