@@ -1,0 +1,74 @@
+# Licence key format
+
+This file defines the SwimSQL licence key, format 1. Two programs must follow it exactly: the key exchange function that issues keys (#24) and the licence check in the app (#17). Both build or read the same bytes, so any change starts here.
+
+## Overview
+
+A licence key states three facts about one purchase (the major version, the order reference and the buyer's email address) and carries an Ed25519 signature over them. The app checks the signature with the public key built into it, offline. Only the private key can create a valid signature, and it never enters this repository.
+
+Ed25519 signatures are deterministic: the same payload signed with the same private key always gives the same signature. The payload therefore contains nothing that changes between two exchanges of the same purchase (no issue date, nothing random), so the same purchase always gives the same key.
+
+## Payload
+
+The payload is four lines of text, in this order, joined by a single line feed (`\n`, byte `0x0A`), with no line feed after the last line, encoded as UTF-8:
+
+| Line | Content | Example |
+|---|---|---|
+| 1 | Format line: always `SWIMSQL-LICENCE-1` for this format | `SWIMSQL-LICENCE-1` |
+| 2 | Major version, in decimal digits without leading zeros | `2` |
+| 3 | Order reference: Paddle's transaction ID, exactly as Paddle returns it | `txn_01hv8wptq8987qeep44cyrewp9` |
+| 4 | Email address, exactly as Paddle records it for the transaction | `anna.example@example.com` |
+
+Rules:
+
+- No field may be empty, and no field may contain a line feed (`\n`) or a carriage return (`\r`).
+- Fields are copied unchanged: no change of case, no trimming, no Unicode normalisation. Python and JavaScript then produce the same bytes from the same strings.
+- A later format gets a new format line (`SWIMSQL-LICENCE-2`) and its own section in this file; format 1 stays as defined here.
+
+## Key text
+
+```
+SWIMSQL-<payload>.<signature>
+```
+
+- `SWIMSQL-`: a fixed prefix, so a key is recognisable.
+- `<payload>`: the payload bytes in base64url without padding.
+- `<signature>`: the 64-byte Ed25519 signature over the payload bytes, in base64url without padding.
+- `.` separates the two parts; neither part can contain it.
+
+Base64url is the URL-safe alphabet of RFC 4648, section 5: `A–Z`, `a–z`, `0–9`, `-` and `_`. The `=` padding is left off; a reader adds it back before decoding. A key is about 200 characters long.
+
+## Issuing a key (key exchange function, #24)
+
+1. Confirm the purchase with Paddle.
+2. Take the transaction ID and the email address from Paddle's record of the transaction, never from what the buyer typed.
+3. Refuse to issue a key if either value is empty or contains a line feed or carriage return.
+4. Build the payload, sign it with the private key, and join prefix, payload and signature as above.
+
+## Checking a key (app, #17)
+
+1. Remove all whitespace from the entered text (spaces, tabs, line breaks): email programs sometimes wrap long lines.
+2. **Form:** the text starts with `SWIMSQL-`, the rest contains exactly one `.`, and both parts decode as base64url. Otherwise: not a SwimSQL licence key.
+3. **Signature:** the signature is valid for the payload bytes under the built-in public key. Otherwise: not a valid key. Nothing in the payload is read before this check succeeds.
+4. **Payload:** it decodes as UTF-8 and has exactly four non-empty lines. Otherwise: not a valid key.
+5. **Format line:** `SWIMSQL-LICENCE-1`. A validly signed key with another format line was made for a newer version of SwimSQL.
+6. **Major version:** equal to the app's own major version. Otherwise: the key belongs to another major version.
+
+A key that passes all six checks is valid; the app shows the email address from line 4.
+
+## Example
+
+Payload (four lines):
+
+```
+SWIMSQL-LICENCE-1
+2
+txn_01hv8wptq8987qeep44cyrewp9
+anna.example@example.com
+```
+
+Key, signed with a throwaway private key for this example only (the app refuses it):
+
+```
+SWIMSQL-U1dJTVNRTC1MSUNFTkNFLTEKMgp0eG5fMDFodjh3cHRxODk4N3FlZXA0NGN5cmV3cDkKYW5uYS5leGFtcGxlQGV4YW1wbGUuY29t.HmJsQipTNVWym6SjbZyVeleis02k8cI3xj2KR9TfjsxJrsg_brx1V-CrGS2xxozX9LJAqpH30aJIZuT0ZZhuAg
+```
