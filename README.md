@@ -1,6 +1,6 @@
 # SwimSQL
 
-> SwimSQL v1.1.0 is released: editing and deleting are now supported. 61 automated tests, 100% code coverage of the database layer.
+> SwimSQL v1.2.0 is released: a new data model, with relays as one entry per swimmer, word search in selections, the pool length in discipline names and automatic database upgrades. From this version, SwimSQL is licensed under the PolyForm Strict License 1.0.0 (earlier versions remain under MPL 2.0). 99 automated tests, 100% code coverage of the database layer.
 
 A command-line tool for tracking swimming competition performances, built with Python and SQLite.
 
@@ -166,7 +166,7 @@ Databases from v1.1.0 recorded a team result and a leg as two separate performan
 
 ## Known limitations
 
-SwimSQL v1.1.0 supports the full set of create, read, update and delete operations (CRUD) for clubs, swimmers, meets and performances, with the following limitations:
+SwimSQL v1.2.0 supports the full set of create, read, update and delete operations (CRUD) for clubs, swimmers, meets and performances, with the following limitations:
 
 **Editing**
 - A performance's swimmer and discipline cannot be edited. To correct either, delete the performance and enter it again.
@@ -217,7 +217,7 @@ Each test runs against its own temporary database, so tests never touch real dat
 
 99 automated tests covering 100% of `db.py` statements.
 
-`cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards.
+`cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards. For v1.2.0, a written test plan covered relay entries, the word search and the discipline names, and the upgrade was rehearsed on a copy of a v1.1.0 database.
 
 ### Running tests
 
@@ -294,7 +294,7 @@ python swimsql.py
 You will be presented with a welcome screen followed by the main menu:
 
 ```
-=== SwimSQL v1.1.0 ===
+=== SwimSQL v1.2.0 ===
   1. Add club
   2. Add swimmer
   3. Add meet
