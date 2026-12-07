@@ -276,7 +276,12 @@ def search_from_list(items, label_fn, title, current=None, example=None):
         ]
         too_many = None
         if not filtered:
-            print("  Nothing contains all of those words. Try again.")
+            print("  Nothing contains all of those words.")
+            # until the search ignores accents (#39)
+            print(
+                "  Type accents as in the name (Türkiye, not Turkiye), "
+                "or type part of the name. Try again."
+            )
         elif len(filtered) == 1:
             print(f"  Selected: {label_fn(filtered[0])}")
             return filtered[0]
