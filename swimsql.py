@@ -7,7 +7,7 @@ import os
 import db
 import cli
 
-VERSION = "1.2.0"
+VERSION = "2.0.0-dev"
 
 WELCOME = f"""
 Welcome to SwimSQL v{VERSION}!
