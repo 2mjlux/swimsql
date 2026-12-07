@@ -9,9 +9,9 @@ from pathlib import Path
 
 from countries import COUNTRIES
 
-# DB_PATH = Path.home() / ".swimsql" / "swimsql.db"  # module-level constant
+DB_PATH = Path.home() / ".swimsql" / "swimsql.db"  # module-level constant
 
-DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
+# DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"  # development database
 
 # Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
