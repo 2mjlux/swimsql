@@ -1194,6 +1194,96 @@ def test_count_performances_for_meet(test_db):
     assert db.count_performances_for_meet(other_meet_id) == 0
 
 
+# --- Trial limit tests ---
+
+def make_swimmer_and_meet():
+    """Add a club, a swimmer and a meet; return (swimmer_id, meet_id)."""
+    country_id = db.list_countries()[0]["id"]
+    club_id = db.add_club("Test Club", country_id)
+    swimmer_id = db.add_swimmer(
+        "Test", None, "Swimmer", "2000-01-01", "M", club_id, country_id
+    )
+    meet_id = db.add_meet("Test Meet", "2026-01-01", country_id)
+    return swimmer_id, meet_id
+
+
+def test_count_performances_empty(test_db):
+    assert db.count_performances() == 0
+
+
+def test_count_performances_metres_yards_and_relay(test_db):
+    """Guards against counting one table only, or leaving out relay entries."""
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    yards_id = individual_disciplines_yards()[0]["id"]
+    relay_id = [d for d in db.list_disciplines_metres() if d["is_relay"] == 1][0]["id"]
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6345, "2026-01-01")
+    db.add_performance_yards(swimmer_id, meet_id, yards_id, 3000, "2026-01-01")
+    db.add_performance_metres(
+        swimmer_id, meet_id, relay_id, None, "2026-01-01", team_time_cs=24420
+    )
+    assert db.count_performances() == 3
+
+
+def test_add_below_trial_limit(test_db, monkeypatch):
+    monkeypatch.setattr(db, "TRIAL_LIMIT", 2)
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6345, "2026-01-01")
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6300, "2026-01-02")
+    assert db.count_performances() == 2
+
+
+def test_add_refused_at_trial_limit(test_db, monkeypatch):
+    """Guards against adding beyond the limit in either table without a licence."""
+    monkeypatch.setattr(db, "TRIAL_LIMIT", 2)
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    yards_id = individual_disciplines_yards()[0]["id"]
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6345, "2026-01-01")
+    db.add_performance_yards(swimmer_id, meet_id, yards_id, 3000, "2026-01-01")
+    assert db.trial_limit_reached()
+    with pytest.raises(db.TrialLimitError):
+        db.add_performance_metres(swimmer_id, meet_id, metres_id, 6300, "2026-01-02")
+    with pytest.raises(db.TrialLimitError):
+        db.add_performance_yards(swimmer_id, meet_id, yards_id, 2900, "2026-01-02")
+    assert db.count_performances() == 2
+
+
+def test_add_beyond_trial_limit_with_licence(test_db, monkeypatch):
+    """Guards against the limit applying when a licence was found."""
+    monkeypatch.setattr(db, "TRIAL_LIMIT", 2)
+    monkeypatch.setattr(db, "licensed", True)
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    yards_id = individual_disciplines_yards()[0]["id"]
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6345, "2026-01-01")
+    db.add_performance_metres(swimmer_id, meet_id, metres_id, 6300, "2026-01-02")
+    db.add_performance_yards(swimmer_id, meet_id, yards_id, 3000, "2026-01-03")
+    assert not db.trial_limit_reached()
+    assert db.count_performances() == 3
+
+
+def test_edit_and_delete_at_trial_limit(test_db, monkeypatch):
+    """Guards against the limit blocking anything other than adding."""
+    monkeypatch.setattr(db, "TRIAL_LIMIT", 2)
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    first_id = db.add_performance_metres(
+        swimmer_id, meet_id, metres_id, 6345, "2026-01-01"
+    )
+    second_id = db.add_performance_metres(
+        swimmer_id, meet_id, metres_id, 6300, "2026-01-02"
+    )
+    db.update_performance_metres(
+        first_id, meet_id, 6200, "2026-01-01", None, None, "edited",
+        None, 0, None, None,
+    )
+    db.delete_performance_metres(second_id)
+    results = db.list_performances_metres(swimmer_id)
+    assert [(r["time_cs"], r["notes"]) for r in results] == [(6200, "edited")]
+
+
 # --- Database Initialisation ---
 
 def test_init_db_is_idempotent(test_db):

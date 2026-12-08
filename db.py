@@ -17,9 +17,21 @@ DB_PATH = Path.home() / ".swimsql-dev" / "swimsql-dev.db"  # development databas
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
 SCHEMA_VERSION = 3
 
+# Without a licence, adding stops at this many performances (metres and yards
+# together, relay entries included).
+TRIAL_LIMIT = 20
+
+# Whether a valid licence key was found. Set by the app at startup, after the key
+# check (#17); False means trial mode.
+licensed = False
+
 
 class DatabaseTooNewError(Exception):
     """The database was created by a newer version of SwimSQL."""
+
+
+class TrialLimitError(Exception):
+    """Adding a performance would go beyond the trial limit."""
 
 
 # Setup
@@ -732,6 +744,7 @@ def add_performance_metres(
     entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
     either may be None, but not both.
     """
+    _check_trial_limit()
     performance = (
         swimmer_id,
         meet_id,
@@ -776,6 +789,7 @@ def add_performance_yards(
     entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
     either may be None, but not both.
     """
+    _check_trial_limit()
     performance = (
         swimmer_id,
         meet_id,
@@ -1231,6 +1245,36 @@ def count_swimmers_for_club(club_id):
             (club_id,),
         ).fetchone()
         return row[0]
+
+
+# Trial limit
+def count_performances():
+    """
+    Count all performances (metres and yards), relay entries included.
+    """
+    with get_connection() as conn:
+        row_m = conn.execute("SELECT COUNT(*) FROM performances_metres").fetchone()
+        row_y = conn.execute("SELECT COUNT(*) FROM performances_yards").fetchone()
+        return row_m[0] + row_y[0]
+
+
+def trial_limit_reached():
+    """
+    Return True if there is no licence and the database holds TRIAL_LIMIT
+    performances or more, so that no further performance may be added.
+    """
+    return not licensed and count_performances() >= TRIAL_LIMIT
+
+
+def _check_trial_limit():
+    """
+    Refuse to add a performance when the trial limit is reached. A safety net:
+    cli.py checks trial_limit_reached() before asking any question.
+    """
+    if trial_limit_reached():
+        raise TrialLimitError(
+            f"The trial version holds up to {TRIAL_LIMIT} performances."
+        )
 
 
 # Delete
