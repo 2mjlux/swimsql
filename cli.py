@@ -569,6 +569,13 @@ def flow_add_performance():
     if not meets:
         print("  No meets found. Add a meet first.")
         return
+    if db.trial_limit_reached():
+        print(
+            f"  The trial version holds up to {db.TRIAL_LIMIT} performances, "
+            f"and this database has {db.count_performances()}."
+        )
+        print("  To add more, buy a licence at swimsql.com.")
+        return
     swimmer = search_from_list(
         swimmers, lambda s: s["name"], "Select swimmer"
     )
