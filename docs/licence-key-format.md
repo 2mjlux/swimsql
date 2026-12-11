@@ -23,7 +23,7 @@ Rules:
 
 - No field may be empty, and no field may contain a line feed (`\n`) or a carriage return (`\r`).
 - Fields are copied unchanged: no change of case, no trimming, no Unicode normalisation. Python and JavaScript then produce the same bytes from the same strings.
-- A later format gets a new format line (`SWIMSQL-LICENCE-2`) and its own section in this file; format 1 stays as defined here.
+- A later format gets a new format line (`SWIMSQL-LICENCE-2`) and its own section in this file; format 1 stays as defined here. Every later format keeps the key text (prefix, base64url payload, `.`, signature), the Ed25519 signature with the same key pair, and the format line as line 1, so that an older SwimSQL can still tell that a key was made for a newer one.
 
 ## Key text
 
@@ -50,8 +50,8 @@ Base64url is the URL-safe alphabet of RFC 4648, section 5: `A–Z`, `a–z`, `0�
 1. Remove all whitespace from the entered text (spaces, tabs, line breaks): email programs sometimes wrap long lines.
 2. **Form:** the text starts with `SWIMSQL-`, the rest contains exactly one `.`, and both parts decode as base64url. Otherwise: not a SwimSQL licence key.
 3. **Signature:** the signature is valid for the payload bytes under the built-in public key. Otherwise: not a valid key. Nothing in the payload is read before this check succeeds.
-4. **Payload:** it decodes as UTF-8 and has exactly four non-empty lines. Otherwise: not a valid key.
-5. **Format line:** `SWIMSQL-LICENCE-1`. A validly signed key with another format line was made for a newer version of SwimSQL.
+4. **Format line:** the payload decodes as UTF-8 (otherwise: not a valid key) and its first line is `SWIMSQL-LICENCE-1`. A validly signed key with another first line was made for a newer version of SwimSQL. This check comes before the next one, because a later format may have a different number of lines.
+5. **Payload:** exactly four non-empty lines. Otherwise: not a valid key.
 6. **Major version:** equal to the app's own major version. Otherwise: the key belongs to another major version.
 
 A key that passes all six checks is valid; the app shows the email address from line 4.

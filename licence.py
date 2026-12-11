@@ -1,0 +1,122 @@
+# Copyright (c) 2026 Michael JJ Martin (https://github.com/2mjlux)
+# Licensed under the PolyForm Strict License 1.0.0.
+# See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
+
+"""
+Licence keys (#17): checking a key against the format in
+docs/licence-key-format.md.
+
+Like db.py, this module never prints and never asks the user anything: it
+returns results or raises InvalidKeyError, whose message is meant for the user.
+"""
+
+import base64
+import binascii
+import re
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.serialization import load_pem_public_key
+
+MAJOR_VERSION = 2
+KEY_PREFIX = "SWIMSQL-"
+FORMAT_LINE = "SWIMSQL-LICENCE-1"
+
+# Checks signatures; only Valterra's private key can make them.
+PUBLIC_KEY_PEM = b"""-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA5YGTXd61FaOPeFmPNIsRjDGtartdRt4+gb0E5NZTFvQ=
+-----END PUBLIC KEY-----
+"""
+
+NOT_A_KEY = (
+    "This is not a SwimSQL licence key. "
+    "Copy the whole key from the licence key page on swimsql.com."
+)
+NOT_VALID = (
+    "This licence key is not valid. "
+    "Copy it again from the licence key page on swimsql.com."
+)
+NEWER_FORMAT = "This licence key was made for a newer version of SwimSQL."
+
+_BASE64URL = re.compile(r"[A-Za-z0-9_-]+")
+
+
+class InvalidKeyError(Exception):
+    """The licence key was refused; the message says why, for the user."""
+
+
+# Payload
+def build_payload(major_version, order_reference, email):
+    """
+    Return the payload bytes: four lines (format line, major version, order
+    reference, email address) joined by line feeds, encoded as UTF-8.
+    Raises ValueError if a field is empty or contains a line break.
+    """
+    fields = [FORMAT_LINE, str(major_version), order_reference, email]
+    for field in fields:
+        if not field or "\n" in field or "\r" in field:
+            raise ValueError("Licence key fields must be non-empty single lines.")
+    return "\n".join(fields).encode("utf-8")
+
+
+def encode_base64url(data):
+    """Return data in base64url without padding, as text."""
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _decode_base64url(text):
+    """
+    Return the bytes encoded in text (base64url, padding optional).
+    Raises InvalidKeyError if text is not base64url.
+    """
+    if not _BASE64URL.fullmatch(text):
+        raise InvalidKeyError(NOT_A_KEY)
+    try:
+        return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    except binascii.Error:
+        raise InvalidKeyError(NOT_A_KEY)
+
+
+# Check
+def check_key(text):
+    """
+    Check a licence key and return the email address it was issued to.
+    Raises InvalidKeyError, with a message for the user, if the key is refused.
+    """
+    # 1. Remove all whitespace: email programs and terminals may add some.
+    key = "".join(text.split())
+
+    # 2. Form: prefix, exactly one dot, both parts base64url.
+    if not key.startswith(KEY_PREFIX):
+        raise InvalidKeyError(NOT_A_KEY)
+    parts = key[len(KEY_PREFIX):].split(".")
+    if len(parts) != 2:
+        raise InvalidKeyError(NOT_A_KEY)
+    payload = _decode_base64url(parts[0])
+    signature = _decode_base64url(parts[1])
+
+    # 3. Signature: nothing in the payload is read before this succeeds.
+    try:
+        load_pem_public_key(PUBLIC_KEY_PEM).verify(signature, payload)
+    except InvalidSignature:
+        raise InvalidKeyError(NOT_VALID)
+
+    # 4. Format line: a validly signed key in another format comes from a
+    #    newer SwimSQL (later formats keep line 1 as the format line).
+    try:
+        lines = payload.decode("utf-8").split("\n")
+    except UnicodeDecodeError:
+        raise InvalidKeyError(NOT_VALID)
+    if lines[0] != FORMAT_LINE:
+        raise InvalidKeyError(NEWER_FORMAT)
+
+    # 5. Payload: exactly four non-empty lines.
+    if len(lines) != 4 or not all(lines):
+        raise InvalidKeyError(NOT_VALID)
+
+    # 6. Major version.
+    if lines[1] != str(MAJOR_VERSION):
+        raise InvalidKeyError(
+            f"This licence key is for SwimSQL {lines[1]}, "
+            f"not SwimSQL {MAJOR_VERSION}."
+        )
+    return lines[3]

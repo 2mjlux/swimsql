@@ -1,3 +1,4 @@
 tabulate
 odfpy
 openpyxl
+cryptography
