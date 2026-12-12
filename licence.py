@@ -21,7 +21,8 @@ MAJOR_VERSION = 2
 KEY_PREFIX = "SWIMSQL-"
 FORMAT_LINE = "SWIMSQL-LICENCE-1"
 
-# Checks signatures; only Valterra's private key can make them.
+# Checks signatures; only Valterra's private key can make them. A bytes string
+# (b"..."), because load_pem_public_key() reads bytes, not text.
 PUBLIC_KEY_PEM = b"""-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA5YGTXd61FaOPeFmPNIsRjDGtartdRt4+gb0E5NZTFvQ=
 -----END PUBLIC KEY-----
@@ -59,13 +60,17 @@ def build_payload(major_version, order_reference, email):
 
 
 def encode_base64url(data):
-    """Return data in base64url without padding, as text."""
+    """
+    Return data in base64url without padding, as text: the encoding used for
+    both parts of a licence key.
+    """
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
 def _decode_base64url(text):
     """
-    Return the bytes encoded in text (base64url, padding optional).
+    Return the bytes encoded in text, one part of a licence key (base64url,
+    padding optional).
     Raises InvalidKeyError if text is not base64url.
     """
     if not _BASE64URL.fullmatch(text):
