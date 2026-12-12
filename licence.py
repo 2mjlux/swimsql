@@ -3,7 +3,7 @@
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
 """
-Licence keys (#17): checking a key against the format in
+Licence keys: checking a key against the format in
 docs/licence-key-format.md.
 
 Like db.py, this module never prints and never asks the user anything: it

@@ -277,7 +277,7 @@ def search_from_list(items, label_fn, title, current=None, example=None):
         too_many = None
         if not filtered:
             print("  Nothing contains all of those words.")
-            # until the search ignores accents (#39)
+            # until the search ignores accents
             print(
                 "  Type accented letters as in the name (e.g. é, ü, ñ), "
                 "or type part of the name. Try again."

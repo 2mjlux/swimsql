@@ -22,7 +22,7 @@ SCHEMA_VERSION = 3
 TRIAL_LIMIT = 20
 
 # Whether a valid licence key was found. Set by the app at startup, after the key
-# check (#17); False means trial mode.
+# check (licence.py); False means trial mode.
 licensed = False
 
 
@@ -55,7 +55,7 @@ def backup_database(folder):
     Copy the database file into folder and return the path of the copy. The
     copy's name holds the date and time and the database's own name, e.g.
     20261215_103000_swimsql_backup.db. Used before an upgrade, and later by the
-    backup menu item (see #16). The copy gets the date and time of the backup,
+    backup menu item. The copy gets the date and time of the backup,
     not those of the database.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -444,7 +444,7 @@ def _seed_countries(conn):
     """
     Seed the countries table with names and ISO alpha-3 codes from SwimSQL's
     own country list (countries.py). The World Aquatics codes in that list are
-    not stored yet (see #4).
+    not stored yet.
     """
     if conn.execute("SELECT COUNT(*) FROM countries").fetchone()[0] > 0:
         return  # already seeded
