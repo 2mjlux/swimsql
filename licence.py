@@ -82,7 +82,7 @@ def check_key(text):
     Check a licence key and return the email address it was issued to.
     Raises InvalidKeyError, with a message for the user, if the key is refused.
     """
-    # 1. Remove all whitespace: email programs and terminals may add some.
+    # 1. Remove all whitespace, which copying or saving may add.
     key = "".join(text.split())
 
     # 2. Form: prefix, exactly one dot, both parts base64url.
