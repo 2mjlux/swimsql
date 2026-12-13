@@ -16,7 +16,7 @@ The payload is four lines of text, in this order, joined by a single line feed (
 |---|---|---|
 | 1 | Format line: always `SWIMSQL-LICENCE-1` for this format | `SWIMSQL-LICENCE-1` |
 | 2 | Major version, in decimal digits without leading zeros | `2` |
-| 3 | Order reference: Paddle's transaction ID, exactly as Paddle returns it | `txn_01hv8wptq8987qeep44cyrewp9` |
+| 3 | Order reference: Paddle's transaction ID, exactly as Paddle returns it; for keys issued without a sale, `valterra-own-use` (Valterra's own key) or `valterra-test-<date>` (test keys) | `txn_01hv8wptq8987qeep44cyrewp9`, `valterra-test-20261213` |
 | 4 | Email address, exactly as Paddle records it for the transaction | `anna.example@example.com` |
 
 Rules:
@@ -39,6 +39,8 @@ SWIMSQL-<payload>.<signature>
 Base64url is the URL-safe alphabet of RFC 4648, section 5: `A–Z`, `a–z`, `0–9`, `-` and `_`. The `=` signs that ordinary base64 adds at the end (padding, to make the length a multiple of 4) are left off; a program that decodes the key adds them back first, because most decoders require them. A key is about 200 characters long.
 
 ## Issuing a key (key exchange function)
+
+Keys for buyers are issued by the key exchange function. Keys issued without a sale (Valterra's own key, test keys) are made with `tools/make_licence_key.py` in this repository, which reads the private key from standard input and follows the same rules.
 
 1. Confirm the purchase with Paddle.
 2. Take the transaction ID and the email address from Paddle's record of the transaction, never from what the buyer typed.

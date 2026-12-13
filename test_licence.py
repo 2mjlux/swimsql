@@ -3,17 +3,21 @@
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
 import hashlib
+import io
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
+    NoEncryption,
+    PrivateFormat,
     PublicFormat,
     load_pem_public_key,
 )
 
 import db
 import licence
+from tools import make_licence_key
 
 ORDER = "txn_01hv8wptq8987qeep44cyrewp9"
 EMAIL = "anna.example@example.com"
@@ -287,3 +291,51 @@ def test_load_unreadable_key_file(data_folder):
     """Guards against a crash at startup when the key file cannot be read."""
     licence.key_file_path().mkdir()
     assert licence.load_saved_key() is None
+
+
+# --- Generator script tests ---
+
+def private_pem(private_key):
+    """The private key as PEM bytes, as `pass show` gives it to the script."""
+    return private_key.private_bytes(
+        Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
+    )
+
+
+def test_generator_key_accepted_by_app(private_key):
+    key = make_licence_key.make_key(
+        private_pem(private_key), 2, "valterra-test-20261213", EMAIL
+    )
+    assert licence.check_key(key) == EMAIL
+
+
+def test_generator_same_fields_same_key(private_key):
+    """Guards against anything random or time-dependent in the key."""
+    pem = private_pem(private_key)
+    first = make_licence_key.make_key(pem, 2, "valterra-own-use", EMAIL)
+    second = make_licence_key.make_key(pem, 2, "valterra-own-use", EMAIL)
+    assert first == second
+
+
+def test_generator_main_prints_key(private_key, monkeypatch, capsys):
+    pem = private_pem(private_key)
+    monkeypatch.setattr(
+        "sys.argv",
+        ["make_licence_key", "--order", "valterra-own-use", "--email", EMAIL],
+    )
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(pem)))
+    make_licence_key.main()
+    key = capsys.readouterr().out.strip()
+    assert licence.check_key(key) == EMAIL
+
+
+def test_generator_main_refuses_other_private_key(private_key, monkeypatch):
+    """Guards against making keys that the app would refuse."""
+    other = private_pem(Ed25519PrivateKey.generate())
+    monkeypatch.setattr(
+        "sys.argv",
+        ["make_licence_key", "--order", "valterra-own-use", "--email", EMAIL],
+    )
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(other)))
+    with pytest.raises(SystemExit):
+        make_licence_key.main()
