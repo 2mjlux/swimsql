@@ -53,6 +53,7 @@ MENU = f"""
   8. Edit
   9. Delete
   L. Lists
+  K. Activate your licence
   0. Quit
 """
 
@@ -90,6 +91,7 @@ def main():
         "8": cli.flow_edit_menu,
         "9": cli.flow_delete_menu,
         "L": cli.flow_lists_menu,
+        "K": cli.flow_activate_licence,
     }
 
     while True:

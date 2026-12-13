@@ -4,6 +4,7 @@
 
 import db
 import export
+import licence
 from tabulate import tabulate
 from pathlib import Path
 from datetime import datetime
@@ -574,7 +575,10 @@ def flow_add_performance():
             f"  The trial version holds up to {db.TRIAL_LIMIT} performances, "
             f"and this database has {db.count_performances()}."
         )
-        print("  To add more, buy a licence at swimsql.com.")
+        print(
+            f"  To add more, buy a licence at {licence.BUY_PAGE}, "
+            "then choose K in the menu."
+        )
         return
     swimmer = search_from_list(
         swimmers, lambda s: s["name"], "Select swimmer"
@@ -1416,3 +1420,29 @@ def flow_delete_menu():
             action()
             return
         print("  Invalid menu choice, please try again.")
+
+
+def flow_activate_licence():
+    """
+    Show the licence status, then let the user paste a licence key. A valid key
+    is saved and lifts the trial limit at once; a refused key is explained and
+    the user may try again. Enter or 0 goes back without changes.
+    """
+    print("--- Activate your licence ---")
+    print(f"  {licence.status_line(licence.load_saved_key())}")
+    print("  Your key is checked on this computer. SwimSQL never goes online.")
+    print(f"  Lost your key? Get it again at {licence.KEY_PAGE}")
+    print("  with the details from your Paddle receipt.")
+    while True:
+        text = input("Paste your licence key, or press Enter to go back: ").strip()
+        if text in ("", "0"):
+            print("  Cancelled. No changes made.")
+            return
+        try:
+            email = licence.save_key(text)
+        except licence.InvalidKeyError as error:
+            print(f"  {error}")
+            continue
+        db.licensed = True
+        print(f"  Licence activated. Licensed to {email}.")
+        return
