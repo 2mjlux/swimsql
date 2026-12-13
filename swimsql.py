@@ -15,7 +15,7 @@ Welcome to SwimSQL v{VERSION}!"""
 
 WELCOME = f"""
 SwimSQL is a tool for athletes and parents to build their own database of
-competition swimming performances.  The underlying code of SwimSQL is source-available.
+competition swimming performances.
 
 You own your database, which is saved on your computer at:
 {db.DB_PATH}
