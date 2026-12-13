@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
+import db
 import licence
 
 ORDER = "txn_01hv8wptq8987qeep44cyrewp9"
@@ -175,3 +176,89 @@ def test_built_in_public_key_fingerprint():
     assert hashlib.sha256(der).hexdigest() == (
         "d081fc4aaa14b0ce99f8cd75208aac3115123ceba9a05b7d662dc9e0e74de1ff"
     )
+
+
+# --- Key file tests ---
+
+@pytest.fixture
+def data_folder(tmp_path, monkeypatch):
+    """A temporary data folder: db.DB_PATH points into it for one test."""
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
+    return tmp_path
+
+
+def test_key_file_next_to_database(data_folder):
+    assert licence.key_file_path() == data_folder / "licence-key.txt"
+
+
+def test_save_valid_key(private_key, data_folder):
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    assert licence.save_key(key) == EMAIL
+    assert licence.key_file_path().read_text(encoding="utf-8") == key + "\n"
+
+
+def test_save_wrapped_key_as_one_line(private_key, data_folder):
+    """Guards against saving the spaces and line breaks of a pasted key."""
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    licence.save_key(" " + key[:60] + "\n" + key[60:] + " ")
+    assert licence.key_file_path().read_text(encoding="utf-8") == key + "\n"
+
+
+def test_save_creates_missing_data_folder(private_key, tmp_path, monkeypatch):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "new" / "swimsql.db")
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    licence.save_key(key)
+    assert (tmp_path / "new" / "licence-key.txt").exists()
+
+
+def test_save_invalid_key_writes_nothing(private_key, data_folder):
+    """Guards against saving a refused key."""
+    with pytest.raises(licence.InvalidKeyError):
+        licence.save_key("SWIMSQL-abcd.abcd")
+    assert not licence.key_file_path().exists()
+
+
+def test_save_invalid_key_keeps_saved_key(private_key, data_folder):
+    """Guards against a wrong key replacing a valid key saved before."""
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    licence.save_key(key)
+    with pytest.raises(licence.InvalidKeyError):
+        licence.save_key("not a key")
+    assert licence.load_saved_key() == EMAIL
+
+
+def test_load_without_key_file(data_folder):
+    assert licence.load_saved_key() is None
+
+
+def test_load_saved_key(private_key, data_folder):
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    licence.save_key(key)
+    assert licence.load_saved_key() == EMAIL
+
+
+def test_load_edited_key_file(private_key, data_folder):
+    """Guards against trusting a key file that was edited after saving."""
+    key = make_key(private_key, licence.build_payload(2, ORDER, EMAIL))
+    licence.save_key(key)
+    other = licence.build_payload(2, ORDER, "someone@example.com")
+    edited = (
+        licence.KEY_PREFIX
+        + licence.encode_base64url(other)
+        + "."
+        + key.split(".")[1]
+    )
+    licence.key_file_path().write_text(edited + "\n", encoding="utf-8")
+    assert licence.load_saved_key() is None
+
+
+def test_load_key_file_that_is_not_text(private_key, data_folder):
+    """Guards against a crash at startup when the key file holds random bytes."""
+    licence.key_file_path().write_bytes(b"\xff\xfe\x00\x81")
+    assert licence.load_saved_key() is None
+
+
+def test_load_unreadable_key_file(private_key, data_folder):
+    """Guards against a crash at startup when the key file cannot be read."""
+    licence.key_file_path().mkdir()
+    assert licence.load_saved_key() is None

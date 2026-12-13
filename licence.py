@@ -17,9 +17,12 @@ import re
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.serialization import load_pem_public_key
 
+import db
+
 MAJOR_VERSION = 2
 KEY_PREFIX = "SWIMSQL-"
 FORMAT_LINE = "SWIMSQL-LICENCE-1"
+KEY_FILE_NAME = "licence-key.txt"
 
 # Checks signatures; only Valterra's private key can make them. A bytes string
 # (b"..."), because load_pem_public_key() reads bytes, not text.
@@ -125,3 +128,42 @@ def check_key(text):
             f"not SwimSQL {MAJOR_VERSION}."
         )
     return lines[3]
+
+
+# Key file
+def key_file_path():
+    """
+    Return the path of the key file: in the data folder, next to the database
+    but outside it.
+    """
+    return db.DB_PATH.parent / KEY_FILE_NAME
+
+
+def save_key(text):
+    """
+    Check a licence key and, if it is valid, save it to the key file as one
+    line, replacing any key saved before. Return the email address it was
+    issued to. Raises InvalidKeyError, and saves nothing, if the key is refused.
+    """
+    email = check_key(text)
+    path = key_file_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(text.split()) + "\n", encoding="utf-8")
+    return email
+
+
+def load_saved_key():
+    """
+    Read the key file and check the key again. Return the email address if the
+    saved key is valid; return None if there is no key file, if it cannot be
+    read, or if the key in it is refused (for example after the file was edited).
+    """
+    path = key_file_path()
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    try:
+        return check_key(text)
+    except InvalidKeyError:
+        return None
