@@ -1426,18 +1426,22 @@ def flow_activate_licence():
     """
     Show the licence status, then let the user paste a licence key. A valid key
     is saved and lifts the trial limit at once; a refused key is explained and
-    the user may try again. Enter or 0 goes back without changes.
+    the user may try again. 0 cancels without changes.
     """
+    print()
     print("--- Activate your licence ---")
-    print(f"  {licence.status_line(licence.load_saved_key())}")
-    print("  Your key is checked on this computer. SwimSQL never goes online.")
-    print(f"  Lost your key? Get it again at {licence.KEY_PAGE}")
-    print("  with the details from your Paddle receipt.")
+    print(f"  - {licence.status_line(licence.load_saved_key())}")
+    print("  - Your key is checked on this computer. SwimSQL never goes online.")
+    print(f"  - Lost your key? Get it again at {licence.KEY_PAGE}")
+    print()
     while True:
-        text = input("Paste your licence key, or press Enter to go back: ").strip()
-        if text in ("", "0"):
+        text = input("Paste your licence key, or 0 to cancel: ").strip()
+        if text == "0":
             print("  Cancelled. No changes made.")
             return
+        if not text:
+            print("  No key pasted.")
+            continue
         try:
             email = licence.save_key(text)
         except licence.InvalidKeyError as error:
