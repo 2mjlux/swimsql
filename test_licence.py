@@ -211,7 +211,7 @@ def test_save_creates_missing_data_folder(private_key, tmp_path, monkeypatch):
     assert (tmp_path / "new" / "licence-key.txt").exists()
 
 
-def test_save_invalid_key_writes_nothing(private_key, data_folder):
+def test_save_invalid_key_writes_nothing(data_folder):
     """Guards against saving a refused key."""
     with pytest.raises(licence.InvalidKeyError):
         licence.save_key("SWIMSQL-abcd.abcd")
@@ -252,13 +252,13 @@ def test_load_edited_key_file(private_key, data_folder):
     assert licence.load_saved_key() is None
 
 
-def test_load_key_file_that_is_not_text(private_key, data_folder):
+def test_load_key_file_that_is_not_text(data_folder):
     """Guards against a crash at startup when the key file holds random bytes."""
     licence.key_file_path().write_bytes(b"\xff\xfe\x00\x81")
     assert licence.load_saved_key() is None
 
 
-def test_load_unreadable_key_file(private_key, data_folder):
+def test_load_unreadable_key_file(data_folder):
     """Guards against a crash at startup when the key file cannot be read."""
     licence.key_file_path().mkdir()
     assert licence.load_saved_key() is None
