@@ -31,13 +31,16 @@ MCowBQYDK2VwAyEA5YGTXd61FaOPeFmPNIsRjDGtartdRt4+gb0E5NZTFvQ=
 -----END PUBLIC KEY-----
 """
 
+BUY_PAGE = "https://swimsql.com/buy"
+KEY_PAGE = "https://swimsql.com/key"
+
 NOT_A_KEY = (
-    "This is not a SwimSQL licence key. "
-    "Copy the whole key from the licence key page on swimsql.com."
+    "This is not a SwimSQL licence key. If you bought a licence, copy the whole "
+    f"key from {KEY_PAGE}; otherwise, buy one at {BUY_PAGE}."
 )
 NOT_VALID = (
-    "This licence key is not valid. "
-    "Copy it again from the licence key page on swimsql.com."
+    "This licence key contains an error. Make sure you copied all of it: "
+    f"copy it again from {KEY_PAGE}."
 )
 NEWER_FORMAT = "This licence key was made for a newer version of SwimSQL."
 
@@ -142,11 +145,11 @@ def status_line(email):
     if count < db.TRIAL_LIMIT:
         return (
             f"Trial version: {count} of {db.TRIAL_LIMIT} performances used. "
-            "Buy a licence at swimsql.com."
+            f"Buy a licence at {BUY_PAGE}."
         )
     return (
         f"Trial version: the limit of {db.TRIAL_LIMIT} performances is reached. "
-        "Buy a licence at swimsql.com to add more."
+        f"Buy a licence at {BUY_PAGE} to add more."
     )
 
 

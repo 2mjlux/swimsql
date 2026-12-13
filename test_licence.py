@@ -189,7 +189,7 @@ def test_status_line_trial_below_limit(monkeypatch, count):
     monkeypatch.setattr(db, "count_performances", lambda: count)
     assert licence.status_line(None) == (
         f"Trial version: {count} of 20 performances used. "
-        "Buy a licence at swimsql.com."
+        "Buy a licence at https://swimsql.com/buy."
     )
 
 
@@ -199,7 +199,7 @@ def test_status_line_trial_limit_reached(monkeypatch, count):
     monkeypatch.setattr(db, "count_performances", lambda: count)
     assert licence.status_line(None) == (
         "Trial version: the limit of 20 performances is reached. "
-        "Buy a licence at swimsql.com to add more."
+        "Buy a licence at https://swimsql.com/buy to add more."
     )
 
 
