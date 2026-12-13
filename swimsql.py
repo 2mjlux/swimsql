@@ -6,12 +6,14 @@ import sys
 import os
 import db
 import cli
+import licence
 
 VERSION = "2.0.0-dev"
 
-WELCOME = f"""
-Welcome to SwimSQL v{VERSION}!
+WELCOME_TITLE = f"""
+Welcome to SwimSQL v{VERSION}!"""
 
+WELCOME = f"""
 SwimSQL is a tool for athletes and parents to build their own database of
 competition swimming performances.  The underlying code of SwimSQL is source-available.
 
@@ -66,6 +68,10 @@ def main():
         print(f"  Database: {db.DB_PATH}\n")
         input("  Press Enter to exit...")
         return
+    email = licence.load_saved_key()
+    db.licensed = email is not None
+    print(WELCOME_TITLE)
+    print(f"  {licence.status_line(email)}")
     print(WELCOME)
     if backup_path is not None:
         print("  Your database was upgraded for this version of SwimSQL.")

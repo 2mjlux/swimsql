@@ -178,6 +178,31 @@ def test_built_in_public_key_fingerprint():
     )
 
 
+# --- Status tests ---
+
+def test_status_line_licensed():
+    assert licence.status_line(EMAIL) == "Licensed to anna.example@example.com"
+
+
+@pytest.mark.parametrize("count", [0, 12, 19])
+def test_status_line_trial_below_limit(monkeypatch, count):
+    monkeypatch.setattr(db, "count_performances", lambda: count)
+    assert licence.status_line(None) == (
+        f"Trial version: {count} of 20 performances used. "
+        "Buy a licence at swimsql.com."
+    )
+
+
+@pytest.mark.parametrize("count", [20, 173])
+def test_status_line_trial_limit_reached(monkeypatch, count):
+    """Guards against "20 of 20 used" or "173 of 20 used" once adding is blocked."""
+    monkeypatch.setattr(db, "count_performances", lambda: count)
+    assert licence.status_line(None) == (
+        "Trial version: the limit of 20 performances is reached. "
+        "Buy a licence at swimsql.com to add more."
+    )
+
+
 # --- Key file tests ---
 
 @pytest.fixture

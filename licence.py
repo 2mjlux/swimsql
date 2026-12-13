@@ -130,6 +130,26 @@ def check_key(text):
     return lines[3]
 
 
+# Status
+def status_line(email):
+    """
+    Return the line that says whether SwimSQL is licensed or in trial mode.
+    email is the address from a valid saved key, or None in trial mode.
+    """
+    if email is not None:
+        return f"Licensed to {email}"
+    count = db.count_performances()
+    if count < db.TRIAL_LIMIT:
+        return (
+            f"Trial version: {count} of {db.TRIAL_LIMIT} performances used. "
+            "Buy a licence at swimsql.com."
+        )
+    return (
+        f"Trial version: the limit of {db.TRIAL_LIMIT} performances is reached. "
+        "Buy a licence at swimsql.com to add more."
+    )
+
+
 # Key file
 def key_file_path():
     """
