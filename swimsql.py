@@ -52,9 +52,9 @@ MENU = f"""
   7. Export
   8. Edit
   9. Delete
-  L. Lists
   K. Activate your licence
-  0. Quit
+  L. Lists
+  X. Exit SwimSQL
 """
 
 
@@ -90,8 +90,8 @@ def main():
         "7": cli.flow_export,
         "8": cli.flow_edit_menu,
         "9": cli.flow_delete_menu,
-        "L": cli.flow_lists_menu,
         "K": cli.flow_activate_licence,
+        "L": cli.flow_lists_menu,
     }
 
     while True:
@@ -99,7 +99,7 @@ def main():
         choice = (
             input("  Enter the number or letter of your menu choice: ").strip().upper()
         )
-        if choice == "0":
+        if choice == "X":
             print("  Goodbye!")
             sys.exit(0)
         action = actions.get(choice)
