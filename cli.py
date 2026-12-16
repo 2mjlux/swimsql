@@ -5,6 +5,7 @@
 import db
 import export
 import licence
+import colour
 from tabulate import tabulate
 from pathlib import Path
 from datetime import datetime
@@ -224,7 +225,7 @@ def select_from_list(items, label_fn, title):
             return None  # selection cancelled
         if choice.isdigit() and 1 <= int(choice) <= len(items):
             selection = items[int(choice) - 1]
-            print(f"  Selected: {label_fn(selection)}")
+            print(colour.green(f"  Selected: {label_fn(selection)}"))
             return selection
         print("  Invalid choice, please try again.")
 
@@ -264,7 +265,7 @@ def search_from_list(items, label_fn, title, current=None, example=None):
             if too_many is not None:
                 return select_from_list(too_many, label_fn, title)
             if current is not None:
-                print(f"  Kept: {label_fn(current)}")
+                print(colour.green(f"  Kept: {label_fn(current)}"))
                 return current
             return select_from_list(items, label_fn, title)
         words = search.split()
@@ -284,7 +285,7 @@ def search_from_list(items, label_fn, title, current=None, example=None):
                 "or type part of the name. Try again."
             )
         elif len(filtered) == 1:
-            print(f"  Selected: {label_fn(filtered[0])}")
+            print(colour.green(f"  Selected: {label_fn(filtered[0])}"))
             return filtered[0]
         elif len(filtered) <= MAX_SHOWN:
             return select_from_list(filtered, label_fn, title)
@@ -458,7 +459,7 @@ def flow_add_meet():
         location=location,
         notes=notes,
     )
-    print(f"  Meet '{name}' successfully added!")
+    print(colour.green(f"  Meet '{name}' successfully added!"))
 
 
 def flow_add_swimmer():
@@ -533,7 +534,7 @@ def flow_add_swimmer():
 
     # confirmation message
     display_name = full_name(first_name, middle_name, last_name)
-    print(f"  Swimmer '{display_name}' successfully added!")
+    print(colour.green(f"  Swimmer '{display_name}' successfully added!"))
 
 
 def flow_add_club():
@@ -554,7 +555,7 @@ def flow_add_club():
         return
     country_id = country["id"]
     db.add_club(name, country_id)
-    print(f"  Club '{name}' successfully added!")
+    print(colour.green(f"  Club '{name}' successfully added!"))
 
 
 def flow_add_performance():
@@ -685,7 +686,7 @@ def flow_add_performance():
             notes=notes,
         )
     added = {"time_cs": time_cs, "team_time_cs": team_time_cs}
-    print(f"  Performance {performance_time(added)} successfully added!")
+    print(colour.green(f"  Performance {performance_time(added)} successfully added!"))
 
 
 def flow_list_performances():
@@ -942,7 +943,7 @@ def flow_export():
     else:
         filepath = Path.home() / f"{timestamp}_swimsql_export.xlsx"
         export.export_xlsx(filepath)
-    print(f"  Export saved to: {filepath}")
+    print(colour.green(f"  Export saved to: {filepath}"))
 
 
 def flow_edit_club():
@@ -973,7 +974,7 @@ def flow_edit_club():
         print("  Cancelled. No changes made.")
         return
     db.update_club(club["id"], name, country_id)
-    print(f"  Club '{name}' successfully updated!")
+    print(colour.green(f"  Club '{name}' successfully updated!"))
 
 
 def flow_edit_swimmer():
@@ -1033,7 +1034,7 @@ def flow_edit_swimmer():
         country_id=country_id,
     )
     display_name = full_name(first_name, middle_name, last_name)
-    print(f"  Swimmer '{display_name}' successfully updated!")
+    print(colour.green(f"  Swimmer '{display_name}' successfully updated!"))
 
 
 def flow_edit_meet():
@@ -1081,7 +1082,7 @@ def flow_edit_meet():
         location=location,
         notes=notes,
     )
-    print(f"  Meet '{name}' successfully updated!")
+    print(colour.green(f"  Meet '{name}' successfully updated!"))
 
 
 def flow_edit_performance():
@@ -1198,7 +1199,9 @@ def flow_edit_performance():
             team_members=team_members,
         )
     updated = {"time_cs": time_cs, "team_time_cs": team_time_cs}
-    print(f"  Performance {performance_time(updated)} successfully updated!")
+    print(
+        colour.green(f"  Performance {performance_time(updated)} successfully updated!")
+    )
 
 
 def flow_edit_menu():
@@ -1262,7 +1265,9 @@ def flow_delete_club():
     except ValueError as e:
         print(f"  {e}")
         return
-    print(f"  Club {club['name']} ({club['country']}) successfully deleted!")
+    print(
+        colour.green(f"  Club {club['name']} ({club['country']}) successfully deleted!")
+    )
 
 
 def flow_delete_swimmer():
@@ -1303,7 +1308,7 @@ def flow_delete_swimmer():
     except ValueError as e:
         print(f"  {e}")
         return
-    print(f"  Swimmer {swimmer['name']} successfully deleted!")
+    print(colour.green(f"  Swimmer {swimmer['name']} successfully deleted!"))
 
 
 def flow_delete_meet():
@@ -1338,7 +1343,11 @@ def flow_delete_meet():
     except ValueError as e:
         print(f"  {e}")
         return
-    print(f"  Meet {meet['date_start']} - {meet['name']} successfully deleted!")
+    print(
+        colour.green(
+            f"  Meet {meet['date_start']} - {meet['name']} successfully deleted!"
+        )
+    )
 
 
 def flow_delete_performance():
@@ -1387,8 +1396,10 @@ def flow_delete_performance():
     else:
         db.delete_performance_yards(performance["id"])
     print(
-        f"  Performance {discipline_label(performance)} "
-        f"{performance_time(performance)} successfully deleted!"
+        colour.green(
+            f"  Performance {discipline_label(performance)} "
+            f"{performance_time(performance)} successfully deleted!"
+        )
     )
 
 
@@ -1448,5 +1459,5 @@ def flow_activate_licence():
             print(f"  {error}")
             continue
         db.licensed = True
-        print(f"  Licence activated. Licensed to {email}.")
+        print(colour.green(f"  Licence activated. Licensed to {email}."))
         return
