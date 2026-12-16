@@ -7,6 +7,7 @@ import os
 import db
 import cli
 import licence
+import colour
 
 VERSION = "2.0.0-dev"
 
@@ -59,13 +60,14 @@ MENU = f"""
 
 
 def main():
+    colour.init()
     os.system("clear")
     if "dev" in db.DB_PATH.name:
         print(f"  *** DEVELOPMENT DATABASE: {db.DB_PATH} ***\n")
     try:
         backup_path = db.init_db()
     except db.DatabaseTooNewError as error:
-        print(f"  {error}")
+        print(colour.red(f"  {error}"))
         print(f"  Database: {db.DB_PATH}\n")
         input("  Press Enter to exit...")
         return
@@ -75,8 +77,10 @@ def main():
     print(f"  {licence.status_line(email)}")
     print(WELCOME)
     if backup_path is not None:
-        print("  Your database was upgraded for this version of SwimSQL.")
-        print(f"  A backup of the previous database was saved as:\n  {backup_path}\n")
+        print(colour.green("  Your database was upgraded for this version of SwimSQL."))
+        print(colour.green("  A backup of the previous database was saved as:"))
+        print(colour.green(f"  {backup_path}"))
+        print()
     input("  Press Enter to continue...")
     os.system("clear")  # clear again before showing menu
 
@@ -106,7 +110,7 @@ def main():
         if action:
             action()
         else:
-            print("  Invalid menu choice, please try again.")
+            print(colour.red("  Invalid menu choice, please try again."))
 
 
 if __name__ == "__main__":
