@@ -324,13 +324,16 @@ def select_discipline_metres():
         return None  # selection cancelled
 
     # Note to user
+    print()
     print(
-        "\n"
-        "  Note to the user regarding RELAYS:\n"
-        "  For relays, select the team's total distance (e.g. 400m for 4x100m).\n"
-        "  To record a medley relay leg, select 'Medley' stroke.\n"
-        "  Leg order: 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle.\n"
+        colour.yellow(
+            "  Note to the user regarding RELAYS:\n"
+            "  For relays, select the team's total distance (e.g. 400m for 4x100m).\n"
+            "  To record a medley relay leg, select 'Medley' stroke.\n"
+            "  Leg order: 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle."
+        )
     )
+    print()
 
     # Pick a stroke
     disciplines = db.list_disciplines_metres()
@@ -374,13 +377,16 @@ def select_discipline_yards():
     """
 
     # Note to user
+    print()
     print(
-        "\n"
-        "  Note to the user regarding RELAYS:\n"
-        "  For relays, select the team's total distance (e.g. 400y for 4x100y).\n"
-        "  To record a medley relay leg, select 'Medley' stroke.\n"
-        "  Leg order: 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle.\n"
+        colour.yellow(
+            "  Note to the user regarding RELAYS:\n"
+            "  For relays, select the team's total distance (e.g. 400y for 4x100y).\n"
+            "  To record a medley relay leg, select 'Medley' stroke.\n"
+            "  Leg order: 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle."
+        )
     )
+    print()
 
     # Pick a stroke
     disciplines = db.list_disciplines_yards()
@@ -649,14 +655,18 @@ def flow_add_performance():
             "e.g. 30.05 or 1:01.56"
         )
     else:
-        print("  Relay: enter the swimmer's leg time, the team time, or both.")
+        print(
+            colour.yellow(
+                "  Relay: enter the swimmer's leg time, the team time, or both."
+            )
+        )
         time_cs = prompt_time("Leg time (MM:SS.cc)", optional=True)
         if time_cs is not None:
             leg_number = prompt_leg_number()
             team_time_cs = prompt_time("Team time (MM:SS.cc)", optional=True)
         else:
             leg_number = prompt_leg_number(optional=True)
-            print("  Without a leg time, the team time is required.")
+            print(colour.yellow("  Without a leg time, the team time is required."))
             team_time_cs = prompt_time("Team time (MM:SS.cc)")
         team_members = prompt("Team members", optional=True)
         is_mixed_mf = 1 if confirm("Is this a mixed gender relay?") else 0
