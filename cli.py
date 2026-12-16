@@ -37,7 +37,7 @@ def prompt_time(label, optional=False):
         if time_str is None:
             if optional:
                 return None
-            print("  Time is required.")
+            print(colour.red("  Time is required."))
             continue
         try:
             return db.time_to_cs(time_str)
@@ -56,7 +56,7 @@ def prompt_leg_number(optional=False):
             return None
         if leg and leg.isdigit() and 1 <= int(leg) <= 4:
             return int(leg)
-        print("  Please enter a number between 1 and 4.")
+        print(colour.red("  Please enter a number between 1 and 4."))
 
 
 def _is_valid_date(value):
@@ -97,7 +97,11 @@ def prompt_keep_date(label, current):
             return current
         if _is_valid_date(value):
             return value
-        print("  Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20).")
+        print(
+            colour.red(
+                "  Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20)."
+            )
+        )
 
 
 def prompt_keep_time(label, current_cs):
@@ -128,11 +132,16 @@ def prompt_keep_leg_number(current, optional):
         if value is None:
             if optional:
                 return None
-            print("  A leg time needs a leg number. Please enter a number from 1 to 4.")
+            print(
+                colour.red(
+                    "  A leg time needs a leg number. "
+                    "Please enter a number from 1 to 4."
+                )
+            )
             continue
         if str(value).isdigit() and 1 <= int(value) <= 4:
             return int(value)
-        print("  Please enter a number between 1 and 4.")
+        print(colour.red("  Please enter a number between 1 and 4."))
 
 
 def prompt_date(label, optional=False):
@@ -151,7 +160,9 @@ def prompt_date(label, optional=False):
             date = input(f"{label} (YYYY-MM-DD): ").strip()
         if _is_valid_date(date):
             return date
-        print(" Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20).")
+        print(
+            colour.red(" Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20).")
+        )
 
 
 def prompt_year(label, optional=False):
@@ -169,7 +180,7 @@ def prompt_year(label, optional=False):
             year = input(f"{label} (YYYY): ").strip()
         if year.isdigit() and len(year) == 4:
             return int(year)
-        print("  Invalid year format.  Please use YYYY (e.g. 2026).")
+        print(colour.red("  Invalid year format.  Please use YYYY (e.g. 2026)."))
 
 
 def full_name(first_name, middle_name, last_name):
@@ -190,7 +201,7 @@ def confirm(question):
             return True
         if answer in ("n", "no"):
             return False
-        print("  Please enter y or n.")
+        print(colour.red("  Please enter y or n."))
 
 
 def confirm_keep(question, current):
@@ -207,7 +218,7 @@ def confirm_keep(question, current):
             return True
         if answer in ("n", "no"):
             return False
-        print("  Please enter y or n.")
+        print(colour.red("  Please enter y or n."))
 
 
 def select_from_list(items, label_fn, title):
@@ -227,7 +238,7 @@ def select_from_list(items, label_fn, title):
             selection = items[int(choice) - 1]
             print(colour.green(f"  Selected: {label_fn(selection)}"))
             return selection
-        print("  Invalid choice, please try again.")
+        print(colour.red("  Invalid choice, please try again."))
 
 
 def search_from_list(items, label_fn, title, current=None, example=None):
@@ -439,7 +450,7 @@ def flow_add_meet():
         name = prompt("Name of Meet")
         if name:
             break
-        print("  Meet name is required.")
+        print(colour.red("  Meet name is required."))
     date_start = prompt_date("Start date")
     date_end = prompt_date("End date", optional=True)
     location = prompt("City / venue", optional=True)
@@ -472,7 +483,7 @@ def flow_add_swimmer():
         first_name = prompt("First name")
         if first_name:
             break
-        print("  First name is required.")
+        print(colour.red("  First name is required."))
 
     middle_name = prompt("Middle name", optional=True)
 
@@ -480,7 +491,7 @@ def flow_add_swimmer():
         last_name = prompt("Last name")
         if last_name:
             break
-        print("  Last name is required.")
+        print(colour.red("  Last name is required."))
 
     # DOB
     date_of_birth = prompt_date("Date of birth")
@@ -491,7 +502,7 @@ def flow_add_swimmer():
         if gender and gender.upper() in ("M", "F"):
             gender = gender.upper()
             break
-        print("  Please enter M or F.")
+        print(colour.red("  Please enter M or F."))
 
     # club
     clubs = db.list_clubs()
@@ -546,7 +557,7 @@ def flow_add_club():
         name = prompt("Name of club")
         if name:
             break
-        print("  Club's name is required.")
+        print(colour.red("  Club's name is required."))
     country = search_from_list(
         db.list_countries(), lambda c: c["name"], "Select country"
     )
@@ -573,8 +584,10 @@ def flow_add_performance():
         return
     if db.trial_limit_reached():
         print(
-            f"  The trial version holds up to {db.TRIAL_LIMIT} performances, "
-            f"and this database has {db.count_performances()}."
+            colour.red(
+                f"  The trial version holds up to {db.TRIAL_LIMIT} performances, "
+                f"and this database has {db.count_performances()}."
+            )
         )
         print(
             f"  To add more, buy a licence at {licence.BUY_PAGE}, "
@@ -653,7 +666,11 @@ def flow_add_performance():
         if point_str.isdigit():
             points = int(point_str)
             break
-        print("  Points must be a positive whole number (integer). Please try again.")
+        print(
+            colour.red(
+                "  Points must be a positive whole number (integer). Please try again."
+            )
+        )
     notes = prompt("Here you can enter your notes", optional=True)
     if unit == "Metres":
         db.add_performance_metres(
@@ -917,7 +934,7 @@ def flow_lists_menu():
         if action:
             action()
             return
-        print("  Invalid menu choice, please try again.")
+        print(colour.red("  Invalid menu choice, please try again."))
 
 
 def flow_export():
@@ -1000,7 +1017,7 @@ def flow_edit_swimmer():
         if gender.upper() in ("M", "F"):
             gender = gender.upper()
             break
-        print("  Please enter M or F.")
+        print(colour.red("  Please enter M or F."))
     clubs = db.list_clubs()
     current_club = next(cl for cl in clubs if cl["id"] == swimmer["club_id"])
     club = search_from_list(clubs, lambda cl: cl["name"], "Select club", current_club)
@@ -1144,7 +1161,7 @@ def flow_edit_performance():
         if session is None or session.upper() in ("AM", "PM"):
             session = session.upper() if session else None
             break
-        print("  Please enter AM or PM.")
+        print(colour.red("  Please enter AM or PM."))
     while True:
         point_str = prompt_keep("Points", performance["points"])
         if point_str is None:
@@ -1153,7 +1170,11 @@ def flow_edit_performance():
         if str(point_str).isdigit():
             points = int(point_str)
             break
-        print("  Points must be a positive whole number (integer). Please try again.")
+        print(
+            colour.red(
+                "  Points must be a positive whole number (integer). Please try again."
+            )
+        )
     notes = prompt_keep("Notes", performance["notes"])
     meets = db.list_meets()
     current_meet = next(m for m in meets if m["id"] == performance["meet_id"])
@@ -1231,7 +1252,7 @@ def flow_edit_menu():
         if action:
             action()
             return
-        print("  Invalid menu choice, please try again.")
+        print(colour.red("  Invalid menu choice, please try again."))
 
 
 def flow_delete_club():
@@ -1254,7 +1275,9 @@ def flow_delete_club():
         return
     members = db.count_swimmers_for_club(club["id"])
     if members > 0:
-        print(f"  Cannot delete this club: {members} swimmer(s) are members.")
+        print(
+            colour.red(f"  Cannot delete this club: {members} swimmer(s) are members.")
+        )
         print("  Delete or reassign those swimmers first.")
         return
     if not confirm("Delete this club? This cannot be undone."):
@@ -1291,7 +1314,10 @@ def flow_delete_swimmer():
     performances = db.count_performances_for_swimmer(swimmer["id"])
     if performances > 0:
         print(
-            f"  Cannot delete this swimmer: {performances} performance(s) are linked."
+            colour.red(
+                f"  Cannot delete this swimmer: {performances} "
+                "performance(s) are linked."
+            )
         )
         print("  Delete those performances first.")
         return
@@ -1332,7 +1358,11 @@ def flow_delete_meet():
         return
     performances = db.count_performances_for_meet(meet["id"])
     if performances > 0:
-        print(f"  Cannot delete this meet: {performances} performance(s) are linked.")
+        print(
+            colour.red(
+                f"  Cannot delete this meet: {performances} performance(s) are linked."
+            )
+        )
         print("  Delete or reassign those performances first.")
         return
     if not confirm("Delete this meet? This cannot be undone."):
@@ -1430,7 +1460,7 @@ def flow_delete_menu():
         if action:
             action()
             return
-        print("  Invalid menu choice, please try again.")
+        print(colour.red("  Invalid menu choice, please try again."))
 
 
 def flow_activate_licence():
@@ -1451,12 +1481,12 @@ def flow_activate_licence():
             print("  Cancelled. No changes made.")
             return
         if not text:
-            print("  No key pasted.")
+            print(colour.red("  No key pasted."))
             continue
         try:
             email = licence.save_key(text)
         except licence.InvalidKeyError as error:
-            print(f"  {error}")
+            print(colour.red(f"  {error}"))
             continue
         db.licensed = True
         print(colour.green(f"  Licence activated. Licensed to {email}."))
