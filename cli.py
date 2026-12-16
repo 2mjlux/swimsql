@@ -161,7 +161,9 @@ def prompt_date(label, optional=False):
         if _is_valid_date(date):
             return date
         print(
-            colour.red(" Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20).")
+            colour.red(
+                "  Invalid date format. Please use YYYY-MM-DD (e.g. 2026-05-20)."
+            )
         )
 
 
