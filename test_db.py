@@ -7,6 +7,7 @@
 
 import hashlib
 import pytest
+import re
 import sqlite3
 import tempfile
 from pathlib import Path
@@ -1323,13 +1324,24 @@ def test_newer_database_is_refused_unchanged(test_db):
 
 # --- Backup ---
 
-def test_backup_is_identical_copy_in_chosen_folder(test_db, tmp_path):
+@pytest.mark.parametrize(
+    "kind", [db.USER_BACKUP, db.UPGRADE_BACKUP, db.RESTORE_BACKUP]
+)
+def test_backup_is_identical_copy_in_backups_folder(test_db, kind):
     original = db.DB_PATH.read_bytes()
-    backup_path = db.backup_database(tmp_path)
-    assert backup_path.parent == tmp_path
-    assert backup_path.name.endswith(f"_{db.DB_PATH.stem}_backup.db")
+    backup_path = db.backup_database(kind)
+    assert backup_path.parent == db.BACKUP_FOLDER
+    # date (8 digits), time (6 digits), the database's name, the kind
+    pattern = rf"\d{{8}}_\d{{6}}_{re.escape(db.DB_PATH.stem)}_{kind}\.db"
+    assert re.fullmatch(pattern, backup_path.name)
     assert backup_path.read_bytes() == original
     assert db.DB_PATH.read_bytes() == original
+
+
+def test_backup_folder_is_created_when_missing():
+    assert not db.BACKUP_FOLDER.exists()
+    assert db.backup_folder() == db.BACKUP_FOLDER
+    assert db.BACKUP_FOLDER.is_dir()
 
 
 # --- Upgrade ---
@@ -1398,8 +1410,8 @@ def make_long_discipline_names():
 def old_db(tmp_path, monkeypatch):
     """
     A database as v1.1.0 left it: tables, seeded data, one club, and schema
-    version 0. It lives in its own temporary folder, so backups made next to
-    it are easy to find.
+    version 0. It lives in its own temporary folder; its backups go to the
+    test's own backups folder (see conftest.py).
     """
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
     db.init_db()
@@ -1420,12 +1432,14 @@ def test_new_database_gets_no_backup(tmp_path, monkeypatch):
     backup_path = db.init_db()
     assert backup_path is None
     assert [f.name for f in tmp_path.iterdir()] == ["swimsql.db"]
+    assert not db.BACKUP_FOLDER.exists()
 
 
 def test_old_database_is_backed_up_and_upgraded(old_db):
     before = db.DB_PATH.read_bytes()
     backup_path = db.init_db()
-    assert backup_path.parent == old_db
+    assert backup_path.parent == db.BACKUP_FOLDER
+    assert backup_path.name.endswith(f"_{db.UPGRADE_BACKUP}.db")
     assert backup_path.read_bytes() == before
     assert db.get_schema_version(db.DB_PATH) == db.SCHEMA_VERSION
     assert [c["name"] for c in db.list_clubs()] == ["SC Test"]
@@ -1436,7 +1450,7 @@ def test_current_database_gets_no_backup(old_db):
     db.init_db()
     backup_path = db.init_db()
     assert backup_path is None
-    assert len(list(old_db.iterdir())) == 2  # the database and one backup
+    assert len(list(db.BACKUP_FOLDER.iterdir())) == 1  # from the first upgrade only
 
 
 def test_upgrade_runs_only_missing_steps_in_order(old_db, monkeypatch):

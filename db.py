@@ -10,8 +10,16 @@ from pathlib import Path
 from countries import COUNTRIES
 
 # DB_PATH = Path.home() / ".swimsql" / "swimsql.db"  # module-level constant
+# BACKUP_FOLDER = Path.home() / "SwimSQL Backups"  # visible to the user
 
 DB_PATH = Path.home() / ".swimsql-dev" / "swimsql-dev.db"  # development database
+# Development backups stay apart, so they can never be restored into a real database.
+BACKUP_FOLDER = Path.home() / ".swimsql-dev" / "backups"
+
+# Kinds of backup: the last part of a backup's name.
+USER_BACKUP = "user_backup"  # made from the menu
+UPGRADE_BACKUP = "upgrade_backup"  # made automatically before an upgrade
+RESTORE_BACKUP = "restore_backup"  # made automatically before a restore
 
 # Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
@@ -50,16 +58,24 @@ def get_schema_version(path):
         conn.close()
 
 
-def backup_database(folder):
+def backup_folder():
     """
-    Copy the database file into folder and return the path of the copy. The
-    copy's name holds the date and time and the database's own name, e.g.
-    20261215_103000_swimsql_backup.db. Used before an upgrade, and later by the
-    backup menu item. The copy gets the date and time of the backup,
-    not those of the database.
+    Return the backups folder, creating it first if it does not exist yet (for
+    example on a new computer).
+    """
+    BACKUP_FOLDER.mkdir(parents=True, exist_ok=True)
+    return BACKUP_FOLDER
+
+
+def backup_database(kind):
+    """
+    Copy the database file into the backups folder and return the path of the
+    copy. The name holds the date and time of the backup, the database's own
+    name and the kind of backup (USER_BACKUP, UPGRADE_BACKUP or RESTORE_BACKUP),
+    e.g. 20261217_184400_swimsql_user_backup.db.
     """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_path = Path(folder) / f"{timestamp}_{DB_PATH.stem}_backup.db"
+    backup_path = backup_folder() / f"{timestamp}_{DB_PATH.stem}_{kind}.db"
     shutil.copy(DB_PATH, backup_path)
     return backup_path
 
@@ -104,8 +120,8 @@ def init_db():
     Create all tables if they do not exist.
     Seed reference data on first run.
     Refuses a database from a newer version of SwimSQL before touching it.
-    Upgrades a database from an older version, after backing it up next to
-    the database. Returns the path of that backup, or None if none was made.
+    Upgrades a database from an older version, after backing it up in the
+    backups folder. Returns the path of that backup, or None if none was made.
     """
     stored_version = get_schema_version(DB_PATH)
     if stored_version > SCHEMA_VERSION:
@@ -116,7 +132,7 @@ def init_db():
     is_existing = _has_tables(DB_PATH)
     backup_path = None
     if is_existing and stored_version < SCHEMA_VERSION:
-        backup_path = backup_database(DB_PATH.parent)
+        backup_path = backup_database(UPGRADE_BACKUP)
     with get_connection() as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS pools(
