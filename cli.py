@@ -1035,7 +1035,10 @@ def flow_back_up_now():
         return
     print(colour.green("  Backup saved:"))
     print(colour.green(f"  {backup_path}"))
-    print("  Tip: copy it to a USB stick or cloud folder, in case this computer fails.")
+    print(
+        "  Tip: copy it to a USB stick or cloud folder, "
+        "in the event this computer fails."
+    )
     if confirm("Open the backups folder now?"):
         show_backup_folder()
 

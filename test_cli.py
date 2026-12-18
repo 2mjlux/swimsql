@@ -2,6 +2,13 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
+"""
+Tests for cli.py. Only the parts with logic that can go wrong unnoticed are
+tested here: decisions and side effects, such as which command opens a folder
+or which file a backup creates. Menus, prompts and messages are checked by
+running SwimSQL by hand.
+"""
+
 import subprocess
 
 import pytest
