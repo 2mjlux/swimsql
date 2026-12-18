@@ -2,6 +2,10 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
+import os
+import subprocess
+import sys
+
 import db
 import export
 import licence
@@ -973,6 +977,30 @@ def flow_export():
         filepath = Path.home() / f"{timestamp}_swimsql_export.xlsx"
         export.export_xlsx(filepath)
     print(colour.green(f"  Export saved to: {filepath}"))
+
+
+# Backups
+def open_folder(folder):
+    """
+    Open the folder in the system's file manager: Explorer on Windows, Finder
+    on macOS, the desktop's file manager on Linux. Return True if that worked,
+    False if not. The path is passed as one whole argument, never as text that
+    could be split at a space, so a name like "SwimSQL Backups" is safe.
+    """
+    try:
+        if sys.platform == "win32":
+            os.startfile(folder)
+        else:
+            command = "open" if sys.platform == "darwin" else "xdg-open"
+            subprocess.run(
+                [command, str(folder)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return True
 
 
 def flow_edit_club():
