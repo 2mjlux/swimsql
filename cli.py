@@ -1003,6 +1003,78 @@ def open_folder(folder):
     return True
 
 
+def show_backup_folder():
+    """
+    Open the backups folder in the file manager, creating it first if needed.
+    If it cannot be opened, print its path instead, so the user can find it.
+    """
+    try:
+        folder = db.backup_folder()
+    except OSError as error:
+        print(colour.red(f"  The backups folder could not be created: {error}"))
+        return
+    if open_folder(folder):
+        print(f"  The backups folder is open in a separate window: {folder}")
+    else:
+        print("  The folder could not be opened here. Your backups are in:")
+        print(f"  {folder}")
+
+
+def flow_back_up_now():
+    """
+    Copy the database into the backups folder as a user backup, then offer to
+    open that folder, so the user can copy the backup to a USB stick or a
+    cloud folder.
+    """
+    print()
+    print("--- Back up now ---")
+    try:
+        backup_path = db.backup_database(db.USER_BACKUP)
+    except OSError as error:
+        print(colour.red(f"  The backup could not be saved: {error}"))
+        return
+    print(colour.green("  Backup saved:"))
+    print(colour.green(f"  {backup_path}"))
+    print("  Tip: copy it to a USB stick or cloud folder, in case this computer fails.")
+    if confirm("Open the backups folder now?"):
+        show_backup_folder()
+
+
+def flow_open_backup_folder():
+    """
+    Open the backups folder in the file manager.
+    """
+    print()
+    print("--- Open the backups folder ---")
+    show_backup_folder()
+
+
+def flow_backups_menu():
+    """
+    Show the backups submenu and dispatch to the chosen backup flow.
+    """
+    submenu = """
+--- Backups ---
+  1. Back up now
+  2. Open the backups folder
+  0. Back to main menu
+"""
+    actions = {
+        "1": flow_back_up_now,
+        "2": flow_open_backup_folder,
+    }
+    while True:
+        print(submenu)
+        choice = input("  Enter the number of your menu choice: ").strip()
+        if choice == "0":
+            return
+        action = actions.get(choice)
+        if action:
+            action()
+            return
+        print(colour.red("  Invalid menu choice, please try again."))
+
+
 def flow_edit_club():
     """
     Function for the user to edit a club.

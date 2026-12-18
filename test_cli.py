@@ -52,3 +52,36 @@ def test_open_folder_returns_false_when_the_command_fails(tmp_path, monkeypatch)
     monkeypatch.setattr(cli.sys, "platform", "linux")
     monkeypatch.setattr(cli.subprocess, "run", fails)
     assert cli.open_folder(tmp_path) is False
+
+
+# Backing up from the menu
+@pytest.fixture
+def new_database(tmp_path, monkeypatch):
+    """A new database in the test's temporary folder."""
+    monkeypatch.setattr(cli.db, "DB_PATH", tmp_path / "swimsql.db")
+    cli.db.init_db()
+
+
+def test_back_up_now_saves_a_user_backup(new_database, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda prompt="": "n")
+    cli.flow_back_up_now()
+    backups = list(cli.db.BACKUP_FOLDER.iterdir())
+    assert len(backups) == 1
+    assert backups[0].name.endswith(f"_{cli.db.USER_BACKUP}.db")
+    assert backups[0].read_bytes() == cli.db.DB_PATH.read_bytes()
+    assert str(backups[0]) in capsys.readouterr().out
+
+
+def test_back_up_now_opens_the_folder_on_yes(new_database, monkeypatch):
+    opened = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": "y")
+    monkeypatch.setattr(cli, "open_folder", lambda folder: opened.append(folder))
+    cli.flow_back_up_now()
+    assert opened == [cli.db.BACKUP_FOLDER]
+
+
+def test_unopened_folder_prints_its_path(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "open_folder", lambda folder: False)
+    cli.show_backup_folder()
+    assert cli.db.BACKUP_FOLDER.is_dir()  # created, e.g. on a new computer
+    assert str(cli.db.BACKUP_FOLDER) in capsys.readouterr().out
