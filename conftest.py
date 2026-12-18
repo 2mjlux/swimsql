@@ -14,6 +14,7 @@ def backups_in_temporary_folder(tmp_path, monkeypatch):
     """
     Give every test its own backups folder inside its temporary folder, so no
     test can ever write into a real backups folder, even one that forgets to
-    redirect it. The space in the name matches the real folder's name.
+    redirect it. The name contains a space, like the real folder's, so the
+    tests also cover paths with spaces.
     """
     monkeypatch.setattr(db, "BACKUP_FOLDER", tmp_path / "SwimSQL Backups")
