@@ -28,7 +28,8 @@ def test_db(monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", temp_path)
     db.init_db()
     yield
-    temp_path.unlink(missing_ok=True)
+    if temp_path.exists():
+        os.remove(temp_path)
 
 
 # --- Helpers to select individual (non-relay) disciplines ---

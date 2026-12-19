@@ -186,7 +186,8 @@ def restore_database(path):
         shutil.copy(path, temporary)  # move 1: copy
         os.replace(temporary, DB_PATH)  # move 2: rename
     finally:  # whatever happened, remove the temporary file if it is left over
-        temporary.unlink(missing_ok=True)
+        if temporary.exists():
+            os.remove(temporary)
     init_db()
     return safety_copy
 
