@@ -2,10 +2,13 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
+import os
+import re
 import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from countries import COUNTRIES
 
@@ -20,6 +23,21 @@ BACKUP_FOLDER = Path.home() / ".swimsql-dev" / "backups"
 USER_BACKUP = "user_backup"  # made from the menu
 UPGRADE_BACKUP = "upgrade_backup"  # made automatically before an upgrade
 RESTORE_BACKUP = "restore_backup"  # made automatically before a restore
+
+# A backup name made by SwimSQL: date, time, the database's name, the kind.
+BACKUP_NAME = re.compile(
+    rf"(\d{{8}}_\d{{6}})_.+_({USER_BACKUP}|{UPGRADE_BACKUP}|{RESTORE_BACKUP})\.db"
+)
+
+# Tables that every version of SwimSQL has; a file without them is not a
+# SwimSQL database.
+SWIMSQL_TABLES = {
+    "clubs",
+    "swimmers",
+    "meets",
+    "performances_metres",
+    "performances_yards",
+}
 
 # Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
@@ -40,6 +58,18 @@ class DatabaseTooNewError(Exception):
 
 class TrialLimitError(Exception):
     """Adding a performance would go beyond the trial limit."""
+
+
+class NotASwimSQLDatabaseError(Exception):
+    """The chosen file is not a SwimSQL database."""
+
+
+class Backup(NamedTuple):
+    """One backup in the backups folder, as listed by list_backups()."""
+
+    path: Path
+    when: datetime  # when the backup was made
+    kind: str | None  # USER_BACKUP, UPGRADE_BACKUP, RESTORE_BACKUP; None if renamed
 
 
 # Setup
@@ -78,6 +108,85 @@ def backup_database(kind):
     backup_path = backup_folder() / f"{timestamp}_{DB_PATH.stem}_{kind}.db"
     shutil.copy(DB_PATH, backup_path)
     return backup_path
+
+
+def list_backups():
+    """
+    Return the backups in the backups folder, newest first, as Backup tuples.
+    For a name made by SwimSQL, the date, time and kind come from the name. Any
+    other .db file (renamed, or copied in from elsewhere) is listed too, with
+    the date and time it was last changed and no kind.
+    """
+    if not BACKUP_FOLDER.is_dir():
+        return []
+    backups = [
+        Backup(path, *_when_and_kind(path)) for path in BACKUP_FOLDER.glob("*.db")
+    ]
+    return sorted(backups, key=lambda backup: backup.when, reverse=True)
+
+
+def _when_and_kind(path):
+    """
+    Return when the backup at path was made, and its kind. For a name made by
+    SwimSQL, both come from the name; for any other file, the time is when the
+    file was last changed and the kind is None.
+    """
+    match = BACKUP_NAME.fullmatch(path.name)
+    if match:
+        try:
+            return datetime.strptime(match[1], "%Y%m%d_%H%M%S"), match[2]
+        except ValueError:  # the name looks right but holds no real date
+            pass
+    return datetime.fromtimestamp(path.stat().st_mtime), None
+
+
+def check_backup(path):
+    """
+    Check, read-only, that the file at path can be restored. Raises
+    NotASwimSQLDatabaseError if it is not a SwimSQL database, and
+    DatabaseTooNewError if a newer version of SwimSQL made it.
+    """
+    try:
+        version = get_schema_version(path)
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+            tables = {row[0] for row in rows}
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as error:  # not a database at all
+        raise NotASwimSQLDatabaseError(
+            "This file is not a SwimSQL database."
+        ) from error
+    if not SWIMSQL_TABLES <= tables:
+        raise NotASwimSQLDatabaseError("This file is not a SwimSQL database.")
+    if version > SCHEMA_VERSION:
+        raise DatabaseTooNewError(
+            "This backup was made by a newer version of SwimSQL. "
+            "Please restore it with that version or a later one."
+        )
+
+
+def restore_database(path):
+    """
+    Replace the database with the backup at path. Checks the backup first and
+    saves the current database as a restore backup, so a wrong choice can be
+    undone; if either step fails, nothing is replaced. An older backup is
+    upgraded at once. Returns the path of the restore backup.
+    """
+    check_backup(path)
+    safety_copy = backup_database(RESTORE_BACKUP)
+    # Copy next to the database first, then swap it in with one rename: a
+    # rename happens completely or not at all, so a failure in the middle of
+    # the copy (a full disk, a power cut) never leaves a half-copied database.
+    temporary = DB_PATH.with_name(DB_PATH.name + ".restoring")
+    try:
+        shutil.copy(path, temporary)
+        os.replace(temporary, DB_PATH)
+    finally:
+        temporary.unlink(missing_ok=True)
+    init_db()
+    return safety_copy
 
 
 def _has_tables(path):

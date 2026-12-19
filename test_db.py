@@ -6,10 +6,12 @@
 # Run with: pytest test_db.py -v
 
 import hashlib
+import os
 import pytest
 import re
 import sqlite3
 import tempfile
+from datetime import datetime
 from pathlib import Path
 import db
 
@@ -1345,6 +1347,116 @@ def test_backup_folder_is_created_when_missing():
 
 
 # --- Upgrade ---
+
+# Restore
+def make_backup_file(name, content=b""):
+    """Create a file in the backups folder and return its path."""
+    path = db.backup_folder() / name
+    path.write_bytes(content)
+    return path
+
+
+def club_names(path=None):
+    """Names of the clubs in the database, or in the database file at path."""
+    if path is None:
+        return [club["name"] for club in db.list_clubs()]
+    conn = sqlite3.connect(path)
+    try:
+        return [row[0] for row in conn.execute("SELECT name FROM clubs ORDER BY name")]
+    finally:
+        conn.close()
+
+
+def test_list_backups_without_a_folder_is_empty():
+    assert db.list_backups() == []
+
+
+def test_list_backups_newest_first_with_date_and_kind():
+    older = make_backup_file("20261201_090000_swimsql_upgrade_backup.db")
+    newer = make_backup_file("20261218_164700_swimsql_user_backup.db")
+    backups = db.list_backups()
+    assert [backup.path for backup in backups] == [newer, older]
+    assert backups[0].when == datetime(2026, 12, 18, 16, 47)
+    assert [backup.kind for backup in backups] == [db.USER_BACKUP, db.UPGRADE_BACKUP]
+
+
+@pytest.mark.parametrize(
+    "name", ["my copy.db", "20261399_250000_swimsql_user_backup.db"]
+)
+def test_other_names_are_listed_with_the_file_date(name):
+    path = make_backup_file(name)
+    changed = datetime(2026, 12, 1, 8, 0)
+    os.utime(path, (changed.timestamp(), changed.timestamp()))
+    [backup] = db.list_backups()
+    assert backup.when == changed
+    assert backup.kind is None
+
+
+def test_list_backups_ignores_files_that_are_not_db():
+    make_backup_file("notes.txt")
+    assert db.list_backups() == []
+
+
+def test_check_backup_accepts_a_swimsql_backup(test_db):
+    db.check_backup(db.backup_database(db.USER_BACKUP))  # raises nothing
+
+
+@pytest.mark.parametrize("content", [b"", b"hello, not a database"])
+def test_check_backup_refuses_a_file_that_is_not_a_database(content):
+    path = make_backup_file("other.db", content)
+    with pytest.raises(db.NotASwimSQLDatabaseError):
+        db.check_backup(path)
+
+
+def test_check_backup_refuses_another_programs_database():
+    path = db.backup_folder() / "other.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE notes(text TEXT)")
+    conn.close()
+    with pytest.raises(db.NotASwimSQLDatabaseError):
+        db.check_backup(path)
+
+
+def test_check_backup_refuses_a_newer_version(test_db):
+    path = db.backup_database(db.USER_BACKUP)
+    conn = sqlite3.connect(path)
+    conn.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
+    conn.commit()
+    conn.close()
+    with pytest.raises(db.DatabaseTooNewError):
+        db.check_backup(path)
+
+
+def test_restore_brings_back_the_backup_and_keeps_a_safety_copy(test_db):
+    country_id = db.list_countries()[0]["id"]
+    db.add_club("Before Backup", country_id)
+    backup = db.backup_database(db.USER_BACKUP)
+    db.add_club("After Backup", country_id)
+    safety_copy = db.restore_database(backup)
+    assert club_names() == ["Before Backup"]
+    assert safety_copy.name.endswith(f"_{db.RESTORE_BACKUP}.db")
+    assert club_names(safety_copy) == ["After Backup", "Before Backup"]
+    assert not db.DB_PATH.with_name(db.DB_PATH.name + ".restoring").exists()
+
+
+def test_refused_restore_changes_nothing(test_db):
+    before = db.DB_PATH.read_bytes()
+    path = make_backup_file("other.db", b"hello, not a database")
+    with pytest.raises(db.NotASwimSQLDatabaseError):
+        db.restore_database(path)
+    assert db.DB_PATH.read_bytes() == before
+    assert [backup.path for backup in db.list_backups()] == [path]  # no safety copy
+
+
+def test_restore_upgrades_an_older_backup_at_once(old_db):
+    old_backup = make_backup_file(
+        "20261201_090000_swimsql_user_backup.db", db.DB_PATH.read_bytes()
+    )
+    db.init_db()  # the current database is upgraded, as at startup
+    db.restore_database(old_backup)
+    assert db.get_schema_version(db.DB_PATH) == db.SCHEMA_VERSION
+    assert club_names() == ["SC Test"]
+
 
 def set_schema_version(version):
     """Stamp the test database with a schema version, bypassing db.py."""
