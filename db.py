@@ -134,6 +134,7 @@ def _when_and_kind(path):
     match = BACKUP_NAME.fullmatch(path.name)
     if match:
         try:
+            # match[1] is the date and time, match[2] is the kind (of backup)
             return datetime.strptime(match[1], "%Y%m%d_%H%M%S"), match[2]
         except ValueError:  # the name looks right but holds no real date
             pass
