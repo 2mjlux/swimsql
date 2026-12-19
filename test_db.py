@@ -1449,6 +1449,28 @@ def test_refused_restore_changes_nothing(test_db):
     assert [backup.path for backup in db.list_backups()] == [path]  # no safety copy
 
 
+def test_failed_copy_leaves_the_database_unchanged(test_db, monkeypatch):
+    country_id = db.list_countries()[0]["id"]
+    backup = db.backup_database(db.USER_BACKUP)
+    db.add_club("Current Club", country_id)
+    before = db.DB_PATH.read_bytes()
+    real_copy = db.shutil.copy
+
+    def copy_until_the_disk_is_full(source, destination):
+        """Copy normally, except into the temporary file: stop halfway there."""
+        if not str(destination).endswith(".restoring"):
+            return real_copy(source, destination)  # the safety copy still works
+        half = Path(source).read_bytes()[:1000]
+        Path(destination).write_bytes(half)
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(db.shutil, "copy", copy_until_the_disk_is_full)
+    with pytest.raises(OSError):
+        db.restore_database(backup)
+    assert db.DB_PATH.read_bytes() == before  # the database is untouched
+    assert not db.DB_PATH.with_name(db.DB_PATH.name + ".restoring").exists()
+
+
 def test_restore_upgrades_an_older_backup_at_once(old_db):
     old_backup = make_backup_file(
         "20261201_090000_swimsql_user_backup.db", db.DB_PATH.read_bytes()
