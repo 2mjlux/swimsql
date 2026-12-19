@@ -3,12 +3,10 @@
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
 import os
-import re
 import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import NamedTuple
 
 from countries import COUNTRIES
 
@@ -23,11 +21,6 @@ BACKUP_FOLDER = Path.home() / ".swimsql-dev" / "backups"
 USER_BACKUP = "user_backup"  # made from the menu
 UPGRADE_BACKUP = "upgrade_backup"  # made automatically before an upgrade
 RESTORE_BACKUP = "restore_backup"  # made automatically before a restore
-
-# A backup name made by SwimSQL: date, time, the database's name, the kind.
-BACKUP_NAME = re.compile(
-    rf"(\d{{8}}_\d{{6}})_.+_({USER_BACKUP}|{UPGRADE_BACKUP}|{RESTORE_BACKUP})\.db"
-)
 
 # Tables that every version of SwimSQL has; a file without them is not a
 # SwimSQL database.
@@ -62,14 +55,6 @@ class TrialLimitError(Exception):
 
 class NotASwimSQLDatabaseError(Exception):
     """The chosen file is not a SwimSQL database."""
-
-
-class Backup(NamedTuple):
-    """One backup in the backups folder, as listed by list_backups()."""
-
-    path: Path
-    when: datetime  # when the backup was made
-    kind: str | None  # USER_BACKUP, UPGRADE_BACKUP, RESTORE_BACKUP; None if renamed
 
 
 # Setup
@@ -112,33 +97,13 @@ def backup_database(kind):
 
 def list_backups():
     """
-    Return the backups in the backups folder, newest first, as Backup tuples.
-    For a name made by SwimSQL, the date, time and kind come from the name. Any
-    other .db file (renamed, or copied in from elsewhere) is listed too, with
-    the date and time it was last changed and no kind.
+    Return the paths of the .db files in the backups folder, sorted by name in
+    reverse. SwimSQL's backup names start with the date and time, so this puts
+    the newest backup first. Renamed files are listed too, sorted by their name.
     """
     if not BACKUP_FOLDER.is_dir():
         return []
-    backups = [
-        Backup(path, *_when_and_kind(path)) for path in BACKUP_FOLDER.glob("*.db")
-    ]
-    return sorted(backups, key=lambda backup: backup.when, reverse=True)
-
-
-def _when_and_kind(path):
-    """
-    Return when the backup at path was made, and its kind. For a name made by
-    SwimSQL, both come from the name; for any other file, the time is when the
-    file was last changed and the kind is None.
-    """
-    match = BACKUP_NAME.fullmatch(path.name)
-    if match:
-        try:
-            # match[1] is the date and time, match[2] is the kind (of backup)
-            return datetime.strptime(match[1], "%Y%m%d_%H%M%S"), match[2]
-        except ValueError:  # the name looks right but holds no real date
-            pass
-    return datetime.fromtimestamp(path.stat().st_mtime), None
+    return sorted(BACKUP_FOLDER.glob("*.db"), reverse=True)
 
 
 def check_backup(path):

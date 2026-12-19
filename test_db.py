@@ -11,7 +11,6 @@ import pytest
 import re
 import sqlite3
 import tempfile
-from datetime import datetime
 from pathlib import Path
 import db
 
@@ -1372,25 +1371,17 @@ def test_list_backups_without_a_folder_is_empty():
     assert db.list_backups() == []
 
 
-def test_list_backups_newest_first_with_date_and_kind():
+def test_list_backups_newest_first():
     older = make_backup_file("20261201_090000_swimsql_upgrade_backup.db")
     newer = make_backup_file("20261218_164700_swimsql_user_backup.db")
-    backups = db.list_backups()
-    assert [backup.path for backup in backups] == [newer, older]
-    assert backups[0].when == datetime(2026, 12, 18, 16, 47)
-    assert [backup.kind for backup in backups] == [db.USER_BACKUP, db.UPGRADE_BACKUP]
+    assert db.list_backups() == [newer, older]
 
 
-@pytest.mark.parametrize(
-    "name", ["my copy.db", "20261399_250000_swimsql_user_backup.db"]
-)
-def test_other_names_are_listed_with_the_file_date(name):
-    path = make_backup_file(name)
-    changed = datetime(2026, 12, 1, 8, 0)
-    os.utime(path, (changed.timestamp(), changed.timestamp()))
-    [backup] = db.list_backups()
-    assert backup.when == changed
-    assert backup.kind is None
+def test_renamed_backups_are_listed_too():
+    renamed = make_backup_file("my copy.db")
+    original = make_backup_file("20261218_164700_swimsql_user_backup.db")
+    assert renamed in db.list_backups()
+    assert original in db.list_backups()
 
 
 def test_list_backups_ignores_files_that_are_not_db():
@@ -1446,7 +1437,7 @@ def test_refused_restore_changes_nothing(test_db):
     with pytest.raises(db.NotASwimSQLDatabaseError):
         db.restore_database(path)
     assert db.DB_PATH.read_bytes() == before
-    assert [backup.path for backup in db.list_backups()] == [path]  # no safety copy
+    assert db.list_backups() == [path]  # no safety copy was made
 
 
 def test_failed_copy_leaves_the_database_unchanged(test_db, monkeypatch):
