@@ -177,14 +177,15 @@ def restore_database(path):
     """
     check_backup(path)
     safety_copy = backup_database(RESTORE_BACKUP)
-    # Copy next to the database first, then swap it in with one rename: a
-    # rename happens completely or not at all, so a failure in the middle of
-    # the copy (a full disk, a power cut) never leaves a half-copied database.
+    # Replace the database in two moves, so it is never left half-copied: first
+    # copy the backup into a temporary file next to the database, then give that
+    # file the database's name. Renaming happens completely or not at all, even
+    # if the disk is full or the power fails.
     temporary = DB_PATH.with_name(DB_PATH.name + ".restoring")
     try:
-        shutil.copy(path, temporary)
-        os.replace(temporary, DB_PATH)
-    finally:
+        shutil.copy(path, temporary)  # move 1: copy
+        os.replace(temporary, DB_PATH)  # move 2: rename
+    finally:  # whatever happened, remove the temporary file if it is left over
         temporary.unlink(missing_ok=True)
     init_db()
     return safety_copy
