@@ -120,6 +120,9 @@ def test_restore_without_backups_says_so(new_database, monkeypatch, capsys):
     assert "no backups" in capsys.readouterr().out
 
 
+# The test runs twice, each time with one tuple as replies:
+# ("0",): cancel in the list;
+# ("1", "n"): choose backup 1, then answer "no" to "Restore this backup?".
 @pytest.mark.parametrize("replies", [("0",), ("1", "n")])
 def test_cancelled_restore_changes_nothing(one_backup, monkeypatch, replies):
     answers(monkeypatch, *replies)  # cancel in the list, or answer no
