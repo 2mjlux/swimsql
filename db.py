@@ -101,9 +101,10 @@ def list_backups():
     reverse. SwimSQL's backup names start with the date and time, so this puts
     the newest backup first. Renamed files are listed too, sorted by their name.
     """
-    if not BACKUP_FOLDER.is_dir():
+    if not BACKUP_FOLDER.is_dir():  # iterdir() fails on a missing folder
         return []
-    return sorted(BACKUP_FOLDER.glob("*.db"), reverse=True)
+    db_files = [path for path in BACKUP_FOLDER.iterdir() if path.suffix == ".db"]
+    return sorted(db_files, reverse=True)
 
 
 def check_backup(path):
