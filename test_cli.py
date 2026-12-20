@@ -92,3 +92,53 @@ def test_unopened_folder_prints_its_path(monkeypatch, capsys):
     cli.show_backup_folder()
     assert cli.db.BACKUP_FOLDER.is_dir()  # created, e.g. on a new computer
     assert str(cli.db.BACKUP_FOLDER) in capsys.readouterr().out
+
+
+# Restoring from the menu
+def answers(monkeypatch, *replies):
+    """Make input() return the given replies, one per question."""
+    replies = iter(replies)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(replies))
+
+
+def club_names():
+    return [club["name"] for club in cli.db.list_clubs()]
+
+
+@pytest.fixture
+def one_backup(new_database):
+    """A backup with the club "Before Backup", then the club "After Backup"."""
+    country_id = cli.db.list_countries()[0]["id"]
+    cli.db.add_club("Before Backup", country_id)
+    cli.db.backup_database(cli.db.USER_BACKUP)
+    cli.db.add_club("After Backup", country_id)
+
+
+def test_restore_without_backups_says_so(new_database, monkeypatch, capsys):
+    answers(monkeypatch)  # no question may be asked
+    cli.flow_restore_backup()
+    assert "no backups" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("replies", [("0",), ("1", "n")])
+def test_cancelled_restore_changes_nothing(one_backup, monkeypatch, replies):
+    answers(monkeypatch, *replies)  # cancel in the list, or answer no
+    cli.flow_restore_backup()
+    assert club_names() == ["After Backup", "Before Backup"]
+
+
+def test_confirmed_restore_brings_the_backup_back(one_backup, monkeypatch, capsys):
+    answers(monkeypatch, "1", "y")
+    cli.flow_restore_backup()
+    assert club_names() == ["Before Backup"]
+    [safety_copy] = [
+        path for path in cli.db.list_backups() if "restore_backup" in path.name
+    ]
+    assert str(safety_copy) in capsys.readouterr().out
+
+
+def test_refused_backup_shows_why(new_database, monkeypatch, capsys):
+    (cli.db.backup_folder() / "other.db").write_bytes(b"hello, not a database")
+    answers(monkeypatch, "1", "y")
+    cli.flow_restore_backup()
+    assert "not a SwimSQL database" in capsys.readouterr().out

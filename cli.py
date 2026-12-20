@@ -1052,6 +1052,39 @@ def flow_open_backup_folder():
     show_backup_folder()
 
 
+def flow_restore_backup():
+    """
+    Let the user choose a backup from the backups folder and restore it, after
+    confirmation. The current data is saved as a restore backup first, so a
+    wrong choice can be undone by restoring that copy.
+    """
+    print()
+    print("--- Restore a backup ---")
+    backups = db.list_backups()
+    if not backups:
+        print("  There are no backups in the backups folder yet.")
+        return
+    backup = select_from_list(backups, lambda path: path.name, "Select a backup:")
+    if backup is None:
+        print("  Cancelled. No changes made.")
+        return
+    print("  Your current data will be replaced by this backup.")
+    print("  A copy of your current data is saved first.")
+    if not confirm("Restore this backup?"):
+        print("  Cancelled. No changes made.")
+        return
+    try:
+        safety_copy = db.restore_database(backup)
+    except (db.NotASwimSQLDatabaseError, db.DatabaseTooNewError) as error:
+        print(colour.red(f"  {error} Nothing was changed."))
+        return
+    except OSError as error:
+        print(colour.red(f"  The backup could not be restored: {error}"))
+        return
+    print(colour.green("  Backup restored. Your previous data was saved as:"))
+    print(colour.green(f"  {safety_copy}"))
+
+
 def flow_backups_menu():
     """
     Show the backups submenu and dispatch to the chosen backup flow.
@@ -1060,11 +1093,13 @@ def flow_backups_menu():
 --- Backups ---
   1. Back up now
   2. Open the backups folder
+  3. Restore a backup
   0. Back to main menu
 """
     actions = {
         "1": flow_back_up_now,
         "2": flow_open_backup_folder,
+        "3": flow_restore_backup,
     }
     while True:
         print(submenu)
