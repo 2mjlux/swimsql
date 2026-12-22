@@ -1,0 +1,14 @@
+[project]
+name = "swimsql-keyserver"
+version = "0.1.0"
+description = "SwimSQL licence key exchange, a Cloudflare Python Worker"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]

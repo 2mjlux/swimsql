@@ -1,0 +1,6 @@
+# Folders that uv, pywrangler and Wrangler create when they run.
+# Each computer makes its own, so they are not shared through git.
+.venv/
+.venv-workers/
+python_modules/
+.wrangler/
