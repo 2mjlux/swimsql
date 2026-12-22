@@ -4,6 +4,8 @@
 
 import sys
 import os
+import traceback
+from datetime import datetime
 import db
 import cli
 import licence
@@ -115,8 +117,55 @@ def main():
             print(colour.red("  Invalid menu choice, please try again."))
 
 
+def error_log_path():
+    """Return the path of the error log, which is next to the database."""
+    return db.DB_PATH.parent / "error.log"
+
+
+def log_error(error):
+    """
+    Add the error's details at the end of the error log, under a line with the
+    date, the time and the SwimSQL version. Return the log's path, or None if
+    the log could not be written.
+    """
+    path = error_log_path()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    details = "".join(traceback.format_exception(error))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as log:  # "a": add at the end
+            log.write(f"=== {now}  SwimSQL {VERSION} ===\n")
+            log.write(details)
+            log.write("\n")
+    except OSError:
+        return None
+    return path
+
+
+def report_crash(error):
+    """Log the error, tell the user, and keep the window open until Enter."""
+    path = log_error(error)
+    print()
+    print(colour.red("  Something went wrong and SwimSQL has to stop."))
+    print("  Your data is safe.")
+    if path is None:
+        print("  The details could not be saved.")
+    else:
+        print("  The details were written to:")
+        print(f"  {path}")
+    print("  Starting SwimSQL again normally solves the problem.")
+    print()
+    try:
+        input("  Press Enter to close...")
+    except (KeyboardInterrupt, EOFError):
+        pass  # the user is leaving anyway
+
+
 def run():
-    """Run SwimSQL, and say goodbye if the user leaves with a key press."""
+    """
+    Run SwimSQL. Say goodbye if the user leaves with a key press, and report
+    any other error instead of closing the window at once.
+    """
     try:
         main()
     except (KeyboardInterrupt, EOFError):
@@ -125,6 +174,10 @@ def run():
         # Ctrl+Z then Enter on Windows.
         print()  # the key press leaves the cursor at the end of a prompt
         print("  Goodbye!")
+    except Exception as error:
+        # Must come after the line above: EOFError is a kind of Exception too.
+        report_crash(error)
+        sys.exit(1)  # 1 tells the system that SwimSQL ended with an error
 
 
 if __name__ == "__main__":
