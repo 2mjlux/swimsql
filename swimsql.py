@@ -115,5 +115,17 @@ def main():
             print(colour.red("  Invalid menu choice, please try again."))
 
 
+def run():
+    """Run SwimSQL, and say goodbye if the user leaves with a key press."""
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        # KeyboardInterrupt: Ctrl+C on every system.
+        # EOFError, "end of input": Ctrl+D on Linux and macOS,
+        # Ctrl+Z then Enter on Windows.
+        print()  # the key press leaves the cursor at the end of a prompt
+        print("  Goodbye!")
+
+
 if __name__ == "__main__":
-    main()
+    run()
