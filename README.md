@@ -34,6 +34,8 @@ SwimSQL follows a strict separation of responsibilities across its modules:
 | `export.py` | Export of results to ODS and XLSX formats |
 | `swimsql.py` | Entry point: launches the application |
 
+The `keyserver/` folder holds a separate program: the licence key exchange behind the key page on swimsql.com, which runs on Cloudflare Workers. The app never imports it. See `keyserver/README.md`.
+
 No SQL is written outside `db.py`. No user interaction happens outside `cli.py`.
 The modules communicate in a strict hierarchy:
 
