@@ -4,3 +4,7 @@
 .venv-workers/
 python_modules/
 .wrangler/
+
+# Secrets for running the Worker on this computer: never committed
+.dev.vars*
+.env*
