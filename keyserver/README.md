@@ -21,7 +21,7 @@ The key format is defined in `docs/licence-key-format.md`. The licence check in 
 ## How a Python Worker differs from ordinary Python
 
 - **Pyodide.** The code runs in Pyodide, a version of Python compiled to WebAssembly, inside Cloudflare's runtime (workerd), not on an ordinary Python installation. Packages with compiled parts, such as `cryptography`, need a special WebAssembly build, which pywrangler downloads.
-- **Only this folder is uploaded.** Cloudflare receives the files in `src/` and the bundled packages. The Worker therefore cannot import the app's modules (`licence.py`, `db.py`).
+- **Only this folder is uploaded.** Cloudflare receives the files in `src/` and the bundled packages. The Worker therefore cannot import the app's modules (`licence.py`, `db.py`). `src/licence_key.py` is a small copy of the code in `licence.py` and `tools/make_licence_key.py` that makes a key; `test_keyserver.py`, at the root of the repository, fails as soon as the two copies make different keys.
 - **Cloudflare calls the code.** At each visit, Cloudflare calls the `fetch()` method of the class `Default` in `src/entry.py`, with the request. `fetch()` returns the response.
 - **No random numbers during startup.** Cloudflare starts a Worker once, saves a copy of its memory (a memory snapshot) and starts later copies from it. Random numbers drawn during startup would end up in the snapshot and be the same in every copy, so Cloudflare refuses them until a visit is being handled. `cryptography` asks for random numbers when it is first imported, so it is imported inside `fetch()`, never at the top of a file. Imported at the top, it stops the Worker at startup with "Entropy call failed".
 
@@ -32,6 +32,7 @@ Written by us, committed:
 | File | Read by | Purpose |
 |---|---|---|
 | `src/entry.py` | Cloudflare's runtime, at each visit | the Worker's code |
+| `src/licence_key.py` | Cloudflare's runtime | makes a licence key, with the same result as the app's code |
 | `pyproject.toml` | uv and pywrangler | `dependencies`: the packages the Worker uses; `dev`: tools for the developer's computer only (`workers-py`, which contains pywrangler, and `workers-runtime-sdk`, which lets editors recognise the `workers` module) |
 | `wrangler.toml` | Wrangler | the Worker's name, its entry file, the compatibility date (which fixes the runtime's behaviour and the Python version) and the `python_workers` flag |
 | `.gitignore` | git | the generated folders and the local secrets files |
