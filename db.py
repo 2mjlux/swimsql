@@ -34,11 +34,15 @@ SWIMSQL_TABLES = {
 
 # Shape of the database this code expects. Stored in the file as SQLite's
 # user_version; 0 means a database from v1.1.0 or earlier, which never set it.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Without a licence, adding stops at this many performances (metres and yards
 # together, relay entries included).
 TRIAL_LIMIT = 20
+
+# Medals a performance can record, as stored in the database. The performance
+# tables refuse any other value; no medal is stored as NULL (None in Python).
+MEDALS = ("gold", "silver", "bronze")
 
 # Whether a valid licence key was found. Set by the app at startup, after the key
 # check (licence.py); False means trial mode.
@@ -299,6 +303,9 @@ def init_db():
                 team_members TEXT,  -- relay teammates, free text, optional
                 points INTEGER,  -- World Aquatics points (metres), optional
                 notes TEXT,  -- optional
+                medal TEXT  -- gold, silver or bronze, optional
+                    CONSTRAINT chk_performances_metres_medal
+                    CHECK (medal IN ('gold', 'silver', 'bronze')),
                 CONSTRAINT fk_performances_metres_swimmers
                     FOREIGN KEY(swimmer_id)
                     REFERENCES swimmers(id),
@@ -326,6 +333,9 @@ def init_db():
                 team_members TEXT,  -- relay teammates, free text, optional
                 points INTEGER,  -- USA Swimming Power Points (yards), optional
                 notes TEXT,  -- optional
+                medal TEXT  -- gold, silver or bronze, optional
+                    CONSTRAINT chk_performances_yards_medal
+                    CHECK (medal IN ('gold', 'silver', 'bronze')),
                 CONSTRAINT fk_performances_yards_swimmers
                     FOREIGN KEY(swimmer_id)
                     REFERENCES swimmers(id),
@@ -491,12 +501,27 @@ def _upgrade_to_3(conn):
     """)
 
 
+def _upgrade_to_4(conn):
+    """
+    Version 3 to version 4: a performance can record a medal (gold, silver or
+    bronze). Both performance tables get the new column at the end, where
+    init_db() also puts it in a new database. Existing performances get no
+    medal.
+    """
+    for unit in ("metres", "yards"):
+        conn.execute(f"""
+            ALTER TABLE performances_{unit} ADD COLUMN medal TEXT
+                CONSTRAINT chk_performances_{unit}_medal
+                CHECK (medal IN ('gold', 'silver', 'bronze'))
+        """)
+
+
 # One step per schema version, in order: UPGRADE_STEPS[0] upgrades a database
 # from version 0 to 1, UPGRADE_STEPS[1] from 1 to 2, and so on. Never change or
 # remove a released step: add a new one and raise SCHEMA_VERSION by one.
 # A step receives the open connection and must not commit or use
 # executescript() (which commits): _upgrade() commits each step as a whole.
-UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2, _upgrade_to_3]
+UPGRADE_STEPS = [_upgrade_to_1, _upgrade_to_2, _upgrade_to_3, _upgrade_to_4]
 
 
 def _upgrade(conn, stored_version):
@@ -832,11 +857,13 @@ def add_performance_metres(
     team_members=None,
     points=None,
     notes=None,
+    medal=None,
 ):
     """
     Add a swimmer's performance to the performances_metres table. For a relay
     entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
-    either may be None, but not both.
+    either may be None, but not both. medal is one of MEDALS, or None; a relay
+    entry records the team's medal.
     """
     _check_trial_limit()
     performance = (
@@ -852,13 +879,14 @@ def add_performance_metres(
         team_members,
         points,
         notes,
+        medal,
     )
     with get_connection() as conn:
         cursor = conn.execute(
             """INSERT INTO performances_metres (swimmer_id, meet_id,
             discipline_metres_id, time_cs, date, session, leg_number, is_mixed_mf,
-            team_time_cs, team_members, points, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            team_time_cs, team_members, points, notes, medal)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             performance,
         )
         return cursor.lastrowid
@@ -877,11 +905,13 @@ def add_performance_yards(
     team_members=None,
     points=None,
     notes=None,
+    medal=None,
 ):
     """
     Add a swimmer's performance to the performances_yards table. For a relay
     entry, time_cs is the swimmer's leg time and team_time_cs the team's time;
-    either may be None, but not both.
+    either may be None, but not both. medal is one of MEDALS, or None; a relay
+    entry records the team's medal.
     """
     _check_trial_limit()
     performance = (
@@ -897,13 +927,14 @@ def add_performance_yards(
         team_members,
         points,
         notes,
+        medal,
     )
     with get_connection() as conn:
         cursor = conn.execute(
             """INSERT INTO performances_yards (swimmer_id, meet_id,
             discipline_yards_id, time_cs, date, session, leg_number, is_mixed_mf,
-            team_time_cs, team_members, points, notes)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            team_time_cs, team_members, points, notes, medal)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             performance,
         )
         return cursor.lastrowid
@@ -924,7 +955,8 @@ def list_performances_metres(swimmer_id=None, discipline_metres_id=None, year=No
         performances_metres.session, performances_metres.notes,
         performances_metres.leg_number, performances_metres.is_mixed_mf,
         performances_metres.team_time_cs, performances_metres.team_members,
-        disciplines_metres.is_relay
+        disciplines_metres.is_relay,
+        performances_metres.medal
         FROM performances_metres
         JOIN swimmers ON performances_metres.swimmer_id = swimmers.id
         JOIN meets ON performances_metres.meet_id = meets.id
@@ -960,7 +992,8 @@ def list_all_performances_metres():
         performances_metres.date, performances_metres.session,
         performances_metres.notes, performances_metres.leg_number,
         performances_metres.is_mixed_mf, performances_metres.team_time_cs,
-        performances_metres.team_members, disciplines_metres.is_relay
+        performances_metres.team_members, disciplines_metres.is_relay,
+        performances_metres.medal
         FROM performances_metres
         JOIN swimmers ON performances_metres.swimmer_id = swimmers.id
         JOIN meets ON performances_metres.meet_id = meets.id
@@ -989,7 +1022,8 @@ def list_performances_yards(swimmer_id=None, discipline_yards_id=None, year=None
         performances_yards.session, performances_yards.notes,
         performances_yards.leg_number, performances_yards.is_mixed_mf,
         performances_yards.team_time_cs, performances_yards.team_members,
-        disciplines_yards.is_relay
+        disciplines_yards.is_relay,
+        performances_yards.medal
         FROM performances_yards
         JOIN swimmers ON performances_yards.swimmer_id = swimmers.id
         JOIN meets ON performances_yards.meet_id = meets.id
@@ -1025,7 +1059,8 @@ def list_all_performances_yards():
         performances_yards.session, performances_yards.notes,
         performances_yards.leg_number, performances_yards.is_mixed_mf,
         performances_yards.team_time_cs, performances_yards.team_members,
-        disciplines_yards.is_relay
+        disciplines_yards.is_relay,
+        performances_yards.medal
         FROM performances_yards
         JOIN swimmers ON performances_yards.swimmer_id = swimmers.id
         JOIN meets ON performances_yards.meet_id = meets.id

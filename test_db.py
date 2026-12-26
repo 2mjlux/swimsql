@@ -1515,6 +1515,20 @@ def make_v1_performance_tables():
     conn.close()
 
 
+def make_v3_performance_tables():
+    """
+    Replace both performance tables with their shape in versions 2 and 3,
+    empty: the shape before the medal column.
+    """
+    conn = sqlite3.connect(db.DB_PATH)
+    for unit in ("metres", "yards"):
+        table = f"performances_{unit}"
+        conn.execute(f"DROP TABLE {table}")
+        conn.execute(db._PERFORMANCES_V2_SQL.format(table=table, unit=unit))
+    conn.commit()
+    conn.close()
+
+
 def make_long_discipline_names():
     """
     Give the individual metres disciplines their names from before version 3,
@@ -1938,7 +1952,119 @@ def test_upgrade_3_gives_names_of_new_database(tmp_path, monkeypatch):
     db.init_db()
     new_names = [(d["id"], d["name"]) for d in db.list_disciplines_metres()]
     make_long_discipline_names()
+    make_v3_performance_tables()  # without the medal column from version 4
     set_schema_version(2)
     db.init_db()
     upgraded_names = [(d["id"], d["name"]) for d in db.list_disciplines_metres()]
     assert sorted(upgraded_names) == sorted(new_names)
+
+
+# --- Medals ---
+
+def add_with_medal(unit, medal):
+    """
+    Add an individual performance with the given medal, in metres or yards.
+    Return the swimmer's id.
+    """
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    if unit == "metres":
+        discipline_id = individual_disciplines_metres()[0]["id"]
+        db.add_performance_metres(
+            swimmer_id, meet_id, discipline_id, 6345, "2026-01-01", medal=medal
+        )
+    else:
+        discipline_id = individual_disciplines_yards()[0]["id"]
+        db.add_performance_yards(
+            swimmer_id, meet_id, discipline_id, 5500, "2026-01-01", medal=medal
+        )
+    return swimmer_id
+
+
+def list_both_ways(unit, swimmer_id):
+    """Return one swimmer's performances and everyone's, in metres or yards."""
+    if unit == "metres":
+        return (
+            db.list_performances_metres(swimmer_id),
+            db.list_all_performances_metres(),
+        )
+    return db.list_performances_yards(swimmer_id), db.list_all_performances_yards()
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+@pytest.mark.parametrize("medal", db.MEDALS)
+def test_medal_is_stored_and_listed(test_db, unit, medal):
+    """Guards against an add function or a listing leaving out the medal."""
+    swimmer_id = add_with_medal(unit, medal)
+    one_swimmer, everyone = list_both_ways(unit, swimmer_id)
+    assert one_swimmer[0]["medal"] == medal
+    assert everyone[0]["medal"] == medal
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+def test_performance_without_medal_stores_none(test_db, unit):
+    swimmer_id = add_with_medal(unit, None)
+    one_swimmer, everyone = list_both_ways(unit, swimmer_id)
+    assert one_swimmer[0]["medal"] is None
+    assert everyone[0]["medal"] is None
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+@pytest.mark.parametrize("medal", ["Gold", "4th", ""])
+def test_other_medal_values_refused(test_db, unit, medal):
+    """
+    Guards against a table accepting a value that is not one of MEDALS, such as
+    a capitalised name, or an empty text instead of None.
+    """
+    with pytest.raises(sqlite3.IntegrityError):
+        add_with_medal(unit, medal)
+    assert db.count_performances() == 0
+
+
+# --- Upgrade to version 4: medals ---
+
+@pytest.fixture
+def v3_db(tmp_path, monkeypatch):
+    """
+    A version 3 database with one performance in metres and one in yards,
+    added bypassing db.py. Returns the swimmer's id.
+    """
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "swimsql.db")
+    db.init_db()
+    swimmer_id, meet_id = make_swimmer_and_meet()
+    metres_id = individual_disciplines_metres()[0]["id"]
+    yards_id = individual_disciplines_yards()[0]["id"]
+    make_v3_performance_tables()
+    set_schema_version(3)
+    conn = sqlite3.connect(db.DB_PATH)
+    conn.execute(
+        "INSERT INTO performances_metres (swimmer_id, meet_id, "
+        "discipline_metres_id, time_cs, date) VALUES (?, ?, ?, ?, ?)",
+        (swimmer_id, meet_id, metres_id, 6345, "2026-01-01"),
+    )
+    conn.execute(
+        "INSERT INTO performances_yards (swimmer_id, meet_id, "
+        "discipline_yards_id, time_cs, date) VALUES (?, ?, ?, ?, ?)",
+        (swimmer_id, meet_id, yards_id, 5500, "2026-01-01"),
+    )
+    conn.commit()
+    conn.close()
+    return swimmer_id
+
+
+def test_upgrade_4_keeps_performances_without_medal(v3_db):
+    db.init_db()
+    metres = db.list_performances_metres(v3_db)
+    yards = db.list_performances_yards(v3_db)
+    assert [(r["time_cs"], r["medal"]) for r in metres] == [(6345, None)]
+    assert [(r["time_cs"], r["medal"]) for r in yards] == [(5500, None)]
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+def test_upgraded_table_takes_medals_and_refuses_other_values(v3_db, unit):
+    """Guards against the upgrade step adding the column without its CHECK rule."""
+    db.init_db()
+    swimmer_id = add_with_medal(unit, "gold")
+    one_swimmer, everyone = list_both_ways(unit, swimmer_id)
+    assert one_swimmer[0]["medal"] == "gold"
+    with pytest.raises(sqlite3.IntegrityError):
+        add_with_medal(unit, "Gold")
