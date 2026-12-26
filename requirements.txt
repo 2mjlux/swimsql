@@ -1,4 +1,15 @@
-tabulate
-odfpy
-openpyxl
-cryptography
+# Exact versions, tested together. Every release build uses these.
+# cryptography stays at 48.0.1: from version 49 on, it supports only Apple chips on macOS,
+# and the Mac version of SwimSQL also runs on Intel Macs.
+
+# Packages SwimSQL imports
+cryptography==48.0.1
+odfpy==1.4.1
+openpyxl==3.1.5
+tabulate==0.10.0
+
+# Packages that these need
+cffi==2.1.1
+defusedxml==0.7.1
+et_xmlfile==2.0.0
+pycparser==3.12
