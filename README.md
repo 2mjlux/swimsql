@@ -13,6 +13,7 @@ SwimSQL lets you record and consult a swimmer's competition results from the ter
 - Record meets and performances by discipline
 - Record relays as one entry per swimmer: the swimmer's leg time and/or the team's time, the team members and whether the relay was mixed
 - Optionally record points associated with the performance
+- Optionally record a medal (gold, silver or bronze), shown in the performance listing and the exports
 - Filter results by discipline and year
 - View personal bests across all individual disciplines
 - Edit clubs, swimmers, meets and performances
@@ -112,13 +113,14 @@ SwimSQL uses a local SQLite database with the following structure:
 | `disciplines_metres` | Metre-based events (stroke, distance, pool), pre-seeded at first run |
 | `disciplines_yards` | Yard-based events (stroke, distance), pre-seeded at first run |
 | `meets` | Competitions (name, start and end date, location, country) |
-| `performances_metres` | Metre-based results linking swimmer, discipline, meet, date, session, time and optional relay details |
-| `performances_yards` | Yard-based results linking swimmer, discipline, meet, date, session, time and optional relay details |
+| `performances_metres` | Metre-based results linking swimmer, discipline, meet, date, session, time, optional medal and optional relay details |
+| `performances_yards` | Yard-based results linking swimmer, discipline, meet, date, session, time, optional medal and optional relay details |
 
 ### Notes
 
 - Times are stored as integers in **centiseconds** (hundredths of a second). A time of 1:23.45 is stored as 8345.
 - Metres and yards events are stored in separate tables as they represent different measurement systems with different standard distances.
+- A performance's `medal` is `gold`, `silver`, `bronze`, or empty for no medal; the database refuses any other value (a `CHECK` constraint). A relay entry records the team's medal.
 - Metres discipline names include the pool length, e.g. `100m Freestyle (25m)`; relay names do not yet (see Known limitations).
 - A relay is recorded as one entry per swimmer in `performances_metres` or `performances_yards`, with the relay fields described below. It is displayed with the leg number (if one is recorded) and `mixed` (for a mixed relay) in brackets, e.g. `4x50m Medley Relay (leg 1, mixed)`.
 
@@ -131,6 +133,8 @@ The database records the version of its structure in SQLite's built-in `user_ver
 - **Newer database** (created by a later version of SwimSQL): SwimSQL refuses to open it, changes nothing, and exits with a message.
 
 A new database is created directly in the current structure and needs no upgrade.
+
+The upgrade to schema version 4 (v2.0.0) adds the `medal` column to both performance tables; existing performances get no medal.
 
 ### Relationships (diagram)
 
@@ -172,7 +176,7 @@ SwimSQL v1.2.0 supports the full set of create, read, update and delete operatio
 
 **Editing**
 - A performance's swimmer and discipline cannot be edited. To correct either, delete the performance and enter it again.
-- An optional field (middle name, notes, session, end date, location, and a relay entry's leg time, team time and team members) cannot be cleared once it has a value; pressing Enter keeps the current value.
+- An optional field (middle name, notes, session, end date, location, and a relay entry's leg time, team time and team members) cannot be cleared once it has a value; pressing Enter keeps the current value. The medal is the exception: typing `none` removes it.
 
 **Input**
 - Text prompts (names, dates, times) cannot be cancelled with `0`; only list selections can.
@@ -209,6 +213,7 @@ SwimSQL uses pytest for automated testing of the database layer (`db.py`), which
 - **Relay upgrade** - a v1.1.0 team result and leg merged into one entry (metres and yards); team results, legs and individual swims converted; entries that differ in swimmer, meet, discipline, date or session, or groups that are not exactly one pair, left separate; a failure during the upgrade undone completely
 - **Discipline names** - a new database names the individual metres disciplines with the pool length; the upgrade to schema version 3 gives an older database exactly the same names and leaves relay names unchanged
 - **Points** - stored and retrieved correctly, `None` when not entered
+- **Medals** - each medal stored, read back, changed and removed (metres and yards); any other value refused, also by an update; the upgrade to schema version 4 keeps existing performances, without a medal; both export formats show the medal under its own header
 - **Swimmer names** - with and without middle name
 - **Data integrity** - foreign key constraints enforced
 - **Relay exclusion** - relay disciplines do not appear in personal bests
@@ -321,6 +326,7 @@ A relay is one entry per swimmer. Select the relay discipline (for relays, the t
 - **Team members**: optional, free text, so teammates need not be in the database.
 - **Mixed gender relay?** y or n.
 - **Points**: the team's points as published on the result sheet, if any.
+- **Medal**: the team's medal, if any.
 
 All of these can be changed later in Edit.
 
