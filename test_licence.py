@@ -296,7 +296,7 @@ def test_load_unreadable_key_file(data_folder):
 # --- Generator script tests ---
 
 def private_pem(private_key):
-    """The private key as PEM bytes, as `pass show` gives it to the script."""
+    """The private key as PEM bytes, as the script reads it from standard input."""
     return private_key.private_bytes(
         Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()
     )

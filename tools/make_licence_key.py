@@ -11,7 +11,7 @@ The private key is read from standard input, so it never has to be saved to a
 file. Run it from the repository folder, as a module (-m), so that it finds
 licence.py:
 
-    pass show swimsql/licence-signing-key | python -m tools.make_licence_key \\
+    <command that prints the private key> | python -m tools.make_licence_key \\
         --order valterra-own-use --email you@example.com
 
 --order is line 3 of the key: valterra-own-use for Valterra's own key,
