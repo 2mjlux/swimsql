@@ -13,13 +13,13 @@ from openpyxl.styles import Font
 
 HEADERS_PERFORMANCES_METRES = [
     "Swimmer", "Pool", "Meet", "Meet Start",
-    "Discipline", "Time", "Team Time", "Points", "Date", "Session",
+    "Discipline", "Time", "Team Time", "Medal", "Points", "Date", "Session",
     "Team Members", "Notes"
 ]
 
 HEADERS_PERFORMANCES_YARDS = [
     "Swimmer", "Meet", "Meet Start",
-    "Discipline", "Time", "Team Time", "Points", "Date", "Session",
+    "Discipline", "Time", "Team Time", "Medal", "Points", "Date", "Session",
     "Team Members", "Notes"
 ]
 
@@ -122,6 +122,7 @@ def export_ods(filepath):
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
             db.cs_to_time(row["team_time_cs"]),
+            row["medal"].capitalize() if row["medal"] else "",
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
@@ -141,6 +142,7 @@ def export_ods(filepath):
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
             db.cs_to_time(row["team_time_cs"]),
+            row["medal"].capitalize() if row["medal"] else "",
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
@@ -203,6 +205,7 @@ def export_xlsx(filepath):
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
             db.cs_to_time(row["team_time_cs"]),
+            row["medal"].capitalize() if row["medal"] else "",
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
@@ -222,6 +225,7 @@ def export_xlsx(filepath):
             _discipline_label(row),
             db.cs_to_time(row["time_cs"]),
             db.cs_to_time(row["team_time_cs"]),
+            row["medal"].capitalize() if row["medal"] else "",
             row["points"] if row["points"] is not None else "",
             row["date"],
             row["session"] or "",
