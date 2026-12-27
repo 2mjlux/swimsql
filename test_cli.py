@@ -204,3 +204,70 @@ def test_added_performance_keeps_its_medal(swimmer_and_meet, monkeypatch, unit):
     else:
         [performance] = cli.db.list_all_performances_yards()
     assert performance["medal"] == "silver"
+
+
+# Medals when editing a performance
+# Each tuple: the current medal, the replies, then the medal returned.
+@pytest.mark.parametrize(
+    "current, replies, medal",
+    [
+        ("gold", ("",), "gold"),  # Enter keeps the medal
+        (None, ("",), None),  # Enter keeps no medal
+        ("gold", ("none",), None),  # none removes it
+        ("gold", ("SILVER",), "silver"),  # any case, stored in lowercase
+        (None, ("Bronze",), "bronze"),
+        ("gold", ("4th", "silver"), "silver"),  # refused, then asked again
+    ],
+)
+def test_prompt_keep_medal_returns_the_value_to_store(
+    monkeypatch, current, replies, medal
+):
+    answers(monkeypatch, *replies)
+    assert cli.prompt_keep_medal(current) == medal
+
+
+def test_prompt_keep_medal_names_what_was_typed(monkeypatch, capsys):
+    answers(monkeypatch, "4TH", "")
+    cli.prompt_keep_medal("gold")
+    assert '"4TH" is not a medal.' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("unit", ["Metres", "Yards"])
+def test_edited_performance_gets_its_new_medal(swimmer_and_meet, monkeypatch, unit):
+    """Guards against the edit flow not passing the new medal on, in either unit."""
+    swimmer = cli.db.list_swimmers()[0]
+    meet = cli.db.list_meets()[0]
+    if unit == "Metres":
+        individual = [d for d in cli.db.list_disciplines_metres() if not d["is_relay"]]
+        cli.db.add_performance_metres(
+            swimmer["id"], meet["id"], individual[0]["id"], 6345, "2026-11-14",
+            medal="gold",
+        )
+    else:
+        individual = [d for d in cli.db.list_disciplines_yards() if not d["is_relay"]]
+        cli.db.add_performance_yards(
+            swimmer["id"], meet["id"], individual[0]["id"], 5500, "2026-11-14",
+            medal="gold",
+        )
+    unit_choice = "1" if unit == "Metres" else "2"
+    answers(
+        monkeypatch,
+        "anna",  # swimmer
+        unit_choice,  # 1. Metres or 2. Yards
+        "2026",  # the swimmer's only performance
+        "",  # keep the time
+        "",  # keep the date
+        "",  # keep no session
+        "",  # keep no points
+        "bronze",  # new medal
+        "",  # keep no notes
+        "",  # keep the meet
+        "y",  # save
+    )
+    cli.flow_edit_performance()
+    if unit == "Metres":
+        [performance] = cli.db.list_all_performances_metres()
+    else:
+        [performance] = cli.db.list_all_performances_yards()
+    assert performance["medal"] == "bronze"
+    assert performance["time_cs"] == (6345 if unit == "Metres" else 5500)  # kept

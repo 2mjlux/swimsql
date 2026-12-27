@@ -75,6 +75,28 @@ def prompt_medal(is_relay):
     return select_from_list(db.MEDALS, lambda m: m.capitalize(), "Select the medal")
 
 
+def prompt_keep_medal(current):
+    """
+    Ask for a new medal, showing the current one in brackets. Accepts gold,
+    silver or bronze in any case, and none to remove the medal; Enter keeps the
+    current one. Returns the medal as stored in the database (one of
+    db.MEDALS), or None for no medal.
+    """
+    display = current.capitalize() if current else "-"
+    while True:
+        typed = input(
+            f'Medal (type "gold", "silver", "bronze" or "none") [{display}]: '
+        ).strip()
+        value = typed.lower()
+        if not value:
+            return current
+        if value == "none":
+            return None
+        if value in db.MEDALS:
+            return value
+        print(colour.red(f'  "{typed}" is not a medal.'))
+
+
 def _is_valid_date(value):
     """
     Return True if value is a date in YYYY-MM-DD format.
@@ -1340,6 +1362,7 @@ def flow_edit_performance():
                 "  Points must be a positive whole number (integer). Please try again."
             )
         )
+    medal = prompt_keep_medal(performance["medal"])
     notes = prompt_keep("Notes", performance["notes"])
     meets = db.list_meets()
     current_meet = next(m for m in meets if m["id"] == performance["meet_id"])
@@ -1369,6 +1392,7 @@ def flow_edit_performance():
             is_mixed_mf=is_mixed_mf,
             team_time_cs=team_time_cs,
             team_members=team_members,
+            medal=medal,
         )
     else:
         db.update_performance_yards(
@@ -1383,6 +1407,7 @@ def flow_edit_performance():
             is_mixed_mf=is_mixed_mf,
             team_time_cs=team_time_cs,
             team_members=team_members,
+            medal=medal,
         )
     updated = {"time_cs": time_cs, "team_time_cs": team_time_cs}
     print(

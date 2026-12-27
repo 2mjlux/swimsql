@@ -931,7 +931,7 @@ def test_update_performance_metres(test_db):
     )
     db.update_performance_metres(
         performance_id, other_meet_id, 6300, "2026-03-01", "PM", 700, "new notes",
-        None, 0, None, None
+        None, 0, None, None, "gold"
     )
     performance = db.list_performances_metres(swimmer_id)[0]
     assert performance["meet_id"] == other_meet_id
@@ -940,6 +940,7 @@ def test_update_performance_metres(test_db):
     assert performance["session"] == "PM"
     assert performance["points"] == 700
     assert performance["notes"] == "new notes"
+    assert performance["medal"] == "gold"
 
 
 def test_update_performance_yards(test_db):
@@ -957,7 +958,7 @@ def test_update_performance_yards(test_db):
     )
     db.update_performance_yards(
         performance_id, other_meet_id, 6300, "2026-03-01", "AM", 500, "yards notes",
-        None, 0, None, None
+        None, 0, None, None, "bronze"
     )
     performance = db.list_performances_yards(swimmer_id)[0]
     assert performance["meet_id"] == other_meet_id
@@ -966,6 +967,7 @@ def test_update_performance_yards(test_db):
     assert performance["session"] == "AM"
     assert performance["points"] == 500
     assert performance["notes"] == "yards notes"
+    assert performance["medal"] == "bronze"
 
 
 def relay_entry_with_team_time_only(unit):
@@ -993,7 +995,7 @@ def test_update_relay_fields_metres(test_db):
     swimmer_id, meet_id, performance_id = relay_entry_with_team_time_only("metres")
     db.update_performance_metres(
         performance_id, meet_id, 3112, "2026-01-01", "PM", 412, "final",
-        2, 1, 12400, "Bea, Carla, Dina"
+        2, 1, 12400, "Bea, Carla, Dina", "silver"
     )
     performance = db.list_performances_metres(swimmer_id)[0]
     assert performance["time_cs"] == 3112
@@ -1001,6 +1003,7 @@ def test_update_relay_fields_metres(test_db):
     assert performance["is_mixed_mf"] == 1
     assert performance["team_time_cs"] == 12400
     assert performance["team_members"] == "Bea, Carla, Dina"
+    assert performance["medal"] == "silver"
 
 
 def test_update_relay_fields_yards(test_db):
@@ -1008,7 +1011,7 @@ def test_update_relay_fields_yards(test_db):
     swimmer_id, meet_id, performance_id = relay_entry_with_team_time_only("yards")
     db.update_performance_yards(
         performance_id, meet_id, 2512, "2026-01-01", "AM", None, None,
-        4, 0, 10345, "Ann, Ben"
+        4, 0, 10345, "Ann, Ben", "gold"
     )
     performance = db.list_performances_yards(swimmer_id)[0]
     assert performance["time_cs"] == 2512
@@ -1016,6 +1019,7 @@ def test_update_relay_fields_yards(test_db):
     assert performance["is_mixed_mf"] == 0
     assert performance["team_time_cs"] == 10345
     assert performance["team_members"] == "Ann, Ben"
+    assert performance["medal"] == "gold"
 
 
 def test_update_without_any_time_refused(test_db):
@@ -1024,7 +1028,7 @@ def test_update_without_any_time_refused(test_db):
     with pytest.raises(sqlite3.IntegrityError):
         db.update_performance_metres(
             performance_id, meet_id, None, "2026-01-01", None, None, None,
-            None, 0, None, None
+            None, 0, None, None, None
         )
     assert db.list_performances_metres(swimmer_id)[0]["team_time_cs"] == 12530
 
@@ -1280,7 +1284,7 @@ def test_edit_and_delete_at_trial_limit(test_db, monkeypatch):
     )
     db.update_performance_metres(
         first_id, meet_id, 6200, "2026-01-01", None, None, "edited",
-        None, 0, None, None,
+        None, 0, None, None, None,
     )
     db.delete_performance_metres(second_id)
     results = db.list_performances_metres(swimmer_id)
@@ -2018,6 +2022,39 @@ def test_other_medal_values_refused(test_db, unit, medal):
     with pytest.raises(sqlite3.IntegrityError):
         add_with_medal(unit, medal)
     assert db.count_performances() == 0
+
+
+def update_medal(unit, swimmer_id, medal):
+    """Change only the medal of the swimmer's one performance."""
+    one_swimmer, everyone = list_both_ways(unit, swimmer_id)
+    p = one_swimmer[0]
+    if unit == "metres":
+        update = db.update_performance_metres
+    else:
+        update = db.update_performance_yards
+    update(
+        p["id"], p["meet_id"], p["time_cs"], p["date"], p["session"], p["points"],
+        p["notes"], p["leg_number"], p["is_mixed_mf"], p["team_time_cs"],
+        p["team_members"], medal,
+    )
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+def test_update_changes_and_removes_medal(test_db, unit):
+    swimmer_id = add_with_medal(unit, "gold")
+    update_medal(unit, swimmer_id, "silver")
+    assert list_both_ways(unit, swimmer_id)[0][0]["medal"] == "silver"
+    update_medal(unit, swimmer_id, None)
+    assert list_both_ways(unit, swimmer_id)[0][0]["medal"] is None
+
+
+@pytest.mark.parametrize("unit", ["metres", "yards"])
+def test_update_refuses_other_medal_values(test_db, unit):
+    """Guards against the CHECK rule applying only when adding."""
+    swimmer_id = add_with_medal(unit, "gold")
+    with pytest.raises(sqlite3.IntegrityError):
+        update_medal(unit, swimmer_id, "Silver")
+    assert list_both_ways(unit, swimmer_id)[0][0]["medal"] == "gold"
 
 
 # --- Upgrade to version 4: medals ---

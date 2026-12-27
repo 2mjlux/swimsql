@@ -1538,11 +1538,12 @@ def update_performance_metres(
     is_mixed_mf,
     team_time_cs,
     team_members,
+    medal,
 ):
     """
     Update a performance in a metres pool: meet, time, date, session, points,
-    notes and, for a relay entry, leg number, mixed flag, team time and team
-    members. All values are required, so that no relay detail is overwritten by
+    notes, medal and, for a relay entry, leg number, mixed flag, team time and
+    team members. All values are required, so that no relay detail is overwritten by
     accident. Swimmer and discipline are not editable: changing them would
     require re-running the full discipline cascade in cli.py, so a wrong entry
     is deleted and re-entered instead.
@@ -1551,7 +1552,7 @@ def update_performance_metres(
         conn.execute(
             "UPDATE performances_metres SET meet_id = ?, time_cs = ?, date = ?, "
             "session = ?, points = ?, notes = ?, leg_number = ?, is_mixed_mf = ?, "
-            "team_time_cs = ?, team_members = ? WHERE id = ?",
+            "team_time_cs = ?, team_members = ?, medal = ? WHERE id = ?",
             (
                 meet_id,
                 time_cs,
@@ -1563,6 +1564,7 @@ def update_performance_metres(
                 is_mixed_mf,
                 team_time_cs,
                 team_members,
+                medal,
                 performance_metres_id,
             ),
         )
@@ -1580,11 +1582,12 @@ def update_performance_yards(
     is_mixed_mf,
     team_time_cs,
     team_members,
+    medal,
 ):
     """
     Update a performance in a yards pool: meet, time, date, session, points,
-    notes and, for a relay entry, leg number, mixed flag, team time and team
-    members. All values are required, so that no relay detail is overwritten by
+    notes, medal and, for a relay entry, leg number, mixed flag, team time and
+    team members. All values are required, so that no relay detail is overwritten by
     accident. Swimmer and discipline are not editable: changing them would
     require re-running the full discipline cascade in cli.py, so a wrong entry
     is deleted and re-entered instead.
@@ -1593,7 +1596,7 @@ def update_performance_yards(
         conn.execute(
             "UPDATE performances_yards SET meet_id = ?, time_cs = ?, date = ?, "
             "session = ?, points = ?, notes = ?, leg_number = ?, is_mixed_mf = ?, "
-            "team_time_cs = ?, team_members = ? WHERE id = ?",
+            "team_time_cs = ?, team_members = ?, medal = ? WHERE id = ?",
             (
                 meet_id,
                 time_cs,
@@ -1605,6 +1608,7 @@ def update_performance_yards(
                 is_mixed_mf,
                 team_time_cs,
                 team_members,
+                medal,
                 performance_yards_id,
             ),
         )
