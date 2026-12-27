@@ -1,26 +1,33 @@
 # SwimSQL
 
-> SwimSQL v1.2.0 is released: a new data model, with relays as one entry per swimmer, word search in selections, the pool length in discipline names and automatic database upgrades. From this version, SwimSQL is licensed under the PolyForm Strict License 1.0.0 (earlier versions remain under MPL 2.0). 99 automated tests, 100% code coverage of the database layer.
+> SwimSQL v2.0.0: a free trial with licence keys, backups and restore from the menu, medals, coloured messages and a crash log. Ready-to-run versions and licence keys are available at [swimsql.com](https://swimsql.com).
 
 A command-line tool for tracking swimming competition performances, built with Python and SQLite.
 
 
 ## What it does
 
-SwimSQL lets you record and consult a swimmer's competition results from the terminal. No internet connection, no account, no server - just a local database on your machine. Multiple swimmers can be recorded in the database.
+SwimSQL records and shows the competition results of one or more swimmers, from the terminal. No internet connection, no account, no server: one database file on your computer.
 
 **Features:**
-- Record meets and performances by discipline
-- Record relays as one entry per swimmer: the swimmer's leg time and/or the team's time, the team members and whether the relay was mixed
-- Optionally record points associated with the performance
-- Optionally record a medal (gold, silver or bronze), shown in the performance listing and the exports
-- Filter results by discipline and year
-- View personal bests across all individual disciplines
-- Edit clubs, swimmers, meets and performances
-- Delete clubs, swimmers, meets and performances, with safeguards against orphaned data
-- Export results to ODS or XLSX for sharing
+- Meets and performances by discipline, with optional session, points, medal (gold, silver or bronze) and notes
+- Relays as one entry per swimmer: leg time and/or team time, team members, mixed or not
+- Performance listings filtered by discipline and year; personal bests in individual disciplines
+- Word search to find swimmers, meets and performances
+- Edit and delete, with safeguards against orphaned data
+- Backups and restore from the menu
+- Export to ODS or XLSX
+- Coloured messages: green for done, yellow for important hints, red for not accepted
 
 Disciplines are pre-loaded at first run and cover all standard individual events (Butterfly, Backstroke, Breaststroke, Freestyle, Medley) in 25, 50, and 33 metre pools and the 25 yard pool, plus relay events.
+
+
+## Getting SwimSQL
+
+- **Ready to run:** download it from [swimsql.com](https://swimsql.com), no Python needed.
+- **From source:** see Installation below.
+
+Either way, SwimSQL starts as a trial that holds up to 20 performances. A licence key, bought at [swimsql.com/buy](https://swimsql.com/buy) and entered with menu choice K, lifts the limit. The key is checked on your computer: SwimSQL never goes online.
 
 
 ## Architecture
@@ -292,16 +299,10 @@ pip install -r requirements-dev.txt
 
 ## Usage
 
-Run the application:
-
-```bash
-python swimsql.py
-```
-
-You will be presented with a welcome screen followed by the main menu:
+Start SwimSQL with `python swimsql.py`, or open the downloaded app. The welcome screen shows where your database is and the licence status; then the main menu:
 
 ```
-=== SwimSQL v1.2.0 ===
+=== SwimSQL v2.0.0 ===
   1. Add club
   2. Add swimmer
   3. Add meet
@@ -311,56 +312,36 @@ You will be presented with a welcome screen followed by the main menu:
   7. Export
   8. Edit
   9. Delete
+  B. Backups
+  K. Activate your licence
   L. Lists
-  0. Quit
+  X. Exit SwimSQL
 ```
 
+- Type the number or letter of a menu choice. In a list, type words to search (e.g. `2026 100 free`) or a number; `0` cancels.
+- When editing, Enter keeps the current value shown in brackets.
+- Ctrl+C or Ctrl+D also exits SwimSQL.
 
 ### Recording relays
 
-A relay is one entry per swimmer. Select the relay discipline (for relays, the team's total distance), then enter:
+A relay is one entry per swimmer, under the relay discipline (the team's total distance; for a medley relay, the stroke `Medley`). Enter the swimmer's leg time and leg number (1-4) if known, the team time (required without a leg time), the team members (free text), whether the relay was mixed, and the team's points and medal, if any. All of these can be changed later in Edit.
 
-- **Leg time**: the swimmer's own split, or Enter if only the team time is known.
-- **Leg number** (1-4): required with a leg time, optional without.
-- **Team time**: optional with a leg time, required without.
-- **Team members**: optional, free text, so teammates need not be in the database.
-- **Mixed gender relay?** y or n.
-- **Points**: the team's points as published on the result sheet, if any.
-- **Medal**: the team's medal, if any.
-
-All of these can be changed later in Edit.
-
-**Only for an eligible leg 1**: under European Aquatics rules, a standing-start leg 1 in a non-mixed relay may count as an individual time. To have it compete for a personal best, enter it a second time under the **individual** discipline it was actually swum in (e.g. `50m Backstroke` for the backstroke leg of a medley relay), with a note recording its origin. Legs 2-4 are flying starts and are never eligible.
-
-For medley relays, select `Medley` as the stroke - not the stroke of the leg. Leg order is 1-Backstroke, 2-Breaststroke, 3-Butterfly, 4-Freestyle.
-
+Under European Aquatics rules, a standing-start leg 1 of a non-mixed relay may count as an individual time. To have it compete for a personal best, enter it again under the individual discipline swum (e.g. `50m Backstroke` for leg 1 of a medley relay), with a note. Legs 2-4 are flying starts and never count.
 
 ### Personal bests
 
-Personal bests cover individual disciplines only. Relay disciplines are excluded, because a relay group would otherwise mix team totals with individual leg splits and report whichever number happens to be smaller. A leg 1 time that is eligible as an individual record should be entered under its individual discipline (see Recording relays above).
+Personal bests cover individual disciplines only: relay entries mix team times and leg splits, which cannot be compared.
 
+### Data and backups
 
-### Data storage and backup
-
-SwimSQL stores its database at `~/.swimsql/swimsql.db`. This folder is created automatically on first run, and the welcome screen shows the exact path on your computer.
-
-All your data lives in that single file. The bash command to back up your database is as follows:
-
-```bash
-cp ~/.swimsql/swimsql.db ~/.swimsql/$(date +%Y%m%d)-swimsql-backup.db
-```
-
-This creates a dated copy, e.g. `20260903-swimsql-backup.db`. Back up after each data entry session, and always before deleting entries. Keep a copy outside your home directory (external drive, cloud storage).
-
-When a new version of SwimSQL changes the structure of the database, it makes a backup automatically before upgrading, in the same folder, e.g. `20261215_103000_swimsql_backup.db`, and tells you where it is. These backups are not deleted automatically.
-
-To restore a backup, close SwimSQL and copy it back:
-
-```bash
-cp ~/.swimsql/20260903-swimsql-backup.db ~/.swimsql/swimsql.db
-```
-
-To migrate to a new machine, copy the database file to the same path there.
+- **Database:** `.swimsql/swimsql.db` in your home folder, created at first run. The same folder holds `licence-key.txt` (your activated key) and `error.log` (written only after an unexpected error).
+- **Backups (menu B):** back up now, open the backups folder, or restore a backup. All backups go to `SwimSQL Backups` in your home folder, named with their date, time and kind, e.g. `20261217_184400_swimsql_user_backup.db`:
+  - `user_backup`: made from the menu
+  - `upgrade_backup`: made automatically before a new version upgrades the database
+  - `restore_backup`: your data just before a restore, so the restore can be undone
+- **Restoring** replaces your data with the chosen backup; an older backup is upgraded at once.
+- Keep a copy of the backups folder outside your computer (external drive, cloud storage).
+- **New computer:** copy `swimsql.db` into `.swimsql` in your home folder there, and enter your licence key again.
 
 
 ## Issues
