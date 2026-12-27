@@ -40,12 +40,14 @@ SwimSQL follows a strict separation of responsibilities across its modules:
 | `countries.py` | SwimSQL's own country list (name, ISO 3166-1 alpha-3 code, World Aquatics code), used by `db.py` to seed the countries table |
 | `cli.py` | All user interaction: menus, prompts, input validation |
 | `export.py` | Export of results to ODS and XLSX formats |
-| `swimsql.py` | Entry point: launches the application |
+| `licence.py` | Licence keys: checks a key offline, saves it and reports the trial status |
+| `colour.py` | Coloured messages: green, yellow and red, switched off by `NO_COLOR` |
+| `swimsql.py` | Entry point: welcome screen and main menu; exits cleanly on Ctrl+C and logs unexpected errors |
+| `tools/make_licence_key.py` | Makes licence keys issued without a sale (own use, tests) |
 
 The `keyserver/` folder holds a separate program: the licence key exchange behind the key page on swimsql.com, which runs on Cloudflare Workers. The app never imports it. See `keyserver/README.md`.
 
-No SQL is written outside `db.py`. No user interaction happens outside `cli.py`.
-The modules communicate in a strict hierarchy:
+No SQL is written outside `db.py`. No user interaction happens outside `cli.py`, apart from the welcome screen and the crash message in `swimsql.py`. The modules communicate in a strict hierarchy:
 
 ```
 swimsql.py
@@ -54,10 +56,16 @@ swimsql.py
             │                         │
             │                         ├── countries.py
             │                         │
+            ├────── licence.py ───────┤
+            │           │             │
+            │    licence-key.txt      │
+            │                         │
             └────── export.py ────────┘
                          │
                          └── swimsql.ods / swimsql.xlsx
 ```
+
+`colour.py` is used by `swimsql.py` and `cli.py` for their messages.
 
 ### cli.py in a nutshell
 
@@ -105,6 +113,14 @@ format. The export contains four sheets:
 Athletes, family and friends can filter and sort the data using Collabora Online, LibreOffice, OpenOffice, or Excel.
 
 Relay entries are labelled in the export with the leg number when there is a leg time, and `mixed` for a mixed relay, for example `4x50m Medley Relay (leg 1, mixed)`. Team time and team members have their own columns.
+
+
+## Licence key and trial
+
+- **Trial:** without a valid key, adding a performance beyond `db.TRIAL_LIMIT` (20) is refused. Everything else keeps working: listing, editing, deleting, exporting and backups.
+- **Key:** a text of the form `SWIMSQL-<payload>.<signature>`. The payload holds the format, the major version (2), the order's transaction ID and the buyer's email address; the signature is Ed25519. Details in [docs/licence-key-format.md](docs/licence-key-format.md).
+- **Check:** `licence.py` verifies the signature with the public key written in the code, offline, and refuses keys for another major version. A valid key is saved in `licence-key.txt` next to the database and checked again at each start.
+- **Making keys:** buyers get theirs from the key page on swimsql.com, run by `keyserver/` after Paddle confirms the purchase; keys without a sale come from `tools/make_licence_key.py`. Both need the private key, which never enters the repository.
 
 
 ## Database schema
