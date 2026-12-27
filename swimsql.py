@@ -62,9 +62,17 @@ MENU = f"""
 """
 
 
+def clear_screen():
+    """
+    Clear the terminal with the system's own command: cls on Windows, clear on
+    Linux and macOS. Python has no built-in way to do it.
+    """
+    os.system("cls" if os.name == "nt" else "clear")
+
+
 def main():
     colour.init()
-    os.system("clear")
+    clear_screen()
     if "dev" in db.DB_PATH.name:
         print(f"  *** DEVELOPMENT DATABASE: {db.DB_PATH} ***\n")
     try:
@@ -85,7 +93,7 @@ def main():
         print(colour.green(f"  {backup_path}"))
         print()
     input("  Press Enter to continue...")
-    os.system("clear")  # clear again before showing menu
+    clear_screen()  # clear again before showing menu
 
     actions = {
         "1": cli.flow_add_club,

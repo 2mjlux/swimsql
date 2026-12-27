@@ -2,7 +2,7 @@
 # Licensed under the PolyForm Strict License 1.0.0.
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
-"""Tests for swimsql.py: how SwimSQL ends."""
+"""Tests for swimsql.py: clearing the screen, and how SwimSQL ends."""
 
 from datetime import datetime
 
@@ -95,3 +95,13 @@ def test_crash_message_when_the_log_cannot_be_written(monkeypatch, capsys, tmp_p
     press_enter(monkeypatch)
     assert crash(monkeypatch) == 1
     assert "The details could not be saved." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("system, command", [("nt", "cls"), ("posix", "clear")])
+def test_clear_screen_uses_the_systems_command(monkeypatch, system, command):
+    """Guards against using clear on Windows, where it does not exist."""
+    commands = []
+    monkeypatch.setattr(swimsql.os, "name", system)
+    monkeypatch.setattr(swimsql.os, "system", commands.append)
+    swimsql.clear_screen()
+    assert commands == [command]
