@@ -145,3 +145,62 @@ def test_refused_backup_shows_why(new_database, monkeypatch, capsys):
     answers(monkeypatch, "1", "y")
     cli.flow_restore_backup()
     assert "not a SwimSQL database" in capsys.readouterr().out
+
+
+# Medals when adding a performance
+# Each tuple: the replies to "Medal won?" (and to the list), then the medal stored.
+@pytest.mark.parametrize(
+    "replies, medal",
+    [
+        (("n",), None),
+        (("y", "1"), "gold"),
+        (("y", "2"), "silver"),
+        (("y", "3"), "bronze"),
+        (("y", "0"), None),  # cancelled in the list: no medal
+    ],
+)
+def test_prompt_medal_returns_the_value_to_store(monkeypatch, replies, medal):
+    answers(monkeypatch, *replies)
+    assert cli.prompt_medal(is_relay=False) == medal
+
+
+@pytest.fixture
+def swimmer_and_meet(new_database):
+    """One swimmer, Anna Test, and one meet, Masters Open."""
+    country_id = cli.db.list_countries()[0]["id"]
+    club_id = cli.db.add_club("Test Club", country_id)
+    cli.db.add_swimmer("Anna", None, "Test", "1970-03-04", "F", club_id, country_id)
+    cli.db.add_meet("Masters Open", "2026-11-14", country_id)
+
+
+@pytest.mark.parametrize("unit", ["Metres", "Yards"])
+def test_added_performance_keeps_its_medal(swimmer_and_meet, monkeypatch, unit):
+    """Guards against the add flow not passing the medal on, in either unit."""
+    if unit == "Metres":
+        disciplines = cli.db.list_disciplines_metres()
+    else:
+        disciplines = cli.db.list_disciplines_yards()
+    individual = [d for d in disciplines if not d["is_relay"]][0]
+    # skip the discipline menus: they are not what this test is about
+    monkeypatch.setattr(cli, "select_discipline_metres", lambda: individual)
+    monkeypatch.setattr(cli, "select_discipline_yards", lambda: individual)
+    unit_choice = "1" if unit == "Metres" else "2"
+    answers(
+        monkeypatch,
+        "anna",  # swimmer
+        unit_choice,  # 1. Metres or 2. Yards
+        "open",  # meet
+        "",  # date: the meet's start date
+        "n",  # no session
+        "1:03.45",  # time
+        "",  # no points
+        "y",  # medal won
+        "2",  # silver
+        "",  # no notes
+    )
+    cli.flow_add_performance()
+    if unit == "Metres":
+        [performance] = cli.db.list_all_performances_metres()
+    else:
+        [performance] = cli.db.list_all_performances_yards()
+    assert performance["medal"] == "silver"

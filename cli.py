@@ -63,6 +63,18 @@ def prompt_leg_number(optional=False):
         print(colour.red("  Please enter a number between 1 and 4."))
 
 
+def prompt_medal(is_relay):
+    """
+    Ask whether the swimmer won a medal (for a relay entry: the team), and
+    which one. Returns the medal as stored in the database (one of db.MEDALS),
+    or None for no medal, also when the user cancels the list.
+    """
+    question = "Medal won by the team?" if is_relay else "Medal won?"
+    if not confirm(question):
+        return None
+    return select_from_list(db.MEDALS, lambda m: m.capitalize(), "Select the medal")
+
+
 def _is_valid_date(value):
     """
     Return True if value is a date in YYYY-MM-DD format.
@@ -687,6 +699,7 @@ def flow_add_performance():
                 "  Points must be a positive whole number (integer). Please try again."
             )
         )
+    medal = prompt_medal(discipline["is_relay"])
     notes = prompt("Here you can enter your notes", optional=True)
     if unit == "Metres":
         db.add_performance_metres(
@@ -702,6 +715,7 @@ def flow_add_performance():
             team_members=team_members,
             points=points,
             notes=notes,
+            medal=medal,
         )
     else:
         db.add_performance_yards(
@@ -717,6 +731,7 @@ def flow_add_performance():
             team_members=team_members,
             points=points,
             notes=notes,
+            medal=medal,
         )
     added = {"time_cs": time_cs, "team_time_cs": team_time_cs}
     print(colour.green(f"  Performance {performance_time(added)} successfully added!"))
