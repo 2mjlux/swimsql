@@ -193,26 +193,6 @@ At least one of `time_cs` and `team_time_cs` is required: the database refuses a
 Databases from v1.1.0 recorded a team result and a leg as two separate performances. The upgrade to schema version 2 converts them: where a swimmer has exactly one team result and one leg for the same meet, discipline, date and session, the two become one entry (the team result's points, the notes of both); any other relay performance becomes an entry of its own.
 
 
-## Known limitations
-
-SwimSQL v1.2.0 supports the full set of create, read, update and delete operations (CRUD) for clubs, swimmers, meets and performances, with the following limitations:
-
-**Editing**
-- A performance's swimmer and discipline cannot be edited. To correct either, delete the performance and enter it again.
-- An optional field (middle name, notes, session, end date, location, and a relay entry's leg time, team time and team members) cannot be cleared once it has a value; pressing Enter keeps the current value. The medal is the exception: typing `none` removes it.
-
-**Input**
-- Text prompts (names, dates, times) cannot be cancelled with `0`; only list selections can.
-- Dates are checked for format (YYYY-MM-DD) only, so an impossible date such as `2026-02-30` is accepted. A performance's date is not checked against its meet's dates.
-- Adding a swimmer with the same name and date of birth as an existing one gives no warning.
-
-**Relays**
-- Men's, women's and mixed relays share one discipline per relay event, although they are separate events under World Aquatics rules. Whether a relay was mixed is recorded on each performance instead.
-- Relay discipline names do not include the pool size.
-- Each swimmer's relay entry stands on its own: teammates are not linked. If two swimmers of the same relay are recorded, each gets an entry, with the team time entered for each.
-- Only the standard relay events can be selected. An event that is not in the list, such as an 8x50m freestyle relay, is recorded under the relay with the same stroke and total distance (4x100m freestyle relay), with the team time only and the note `8x50m`.
-
-
 ## Testing
 
 SwimSQL uses pytest. The automated tests cover what could go wrong unnoticed: the database layer, the licence check, and the decisions and side effects of the menus. Menus, prompts and messages are checked by hand, following a written test plan for each release that includes upgrading a copy of a real database.
@@ -282,23 +262,25 @@ Code is flake8 compliant with a line length of 88 (set in `setup.cfg`).
 
 ## Development database
 
-When developing features that modify or delete data, point `DB_PATH` in `db.py` at a separate database so manual testing cannot touch real data:
+Development uses its own database and backups folder, set at the top of `db.py`, so manual testing never touches real data:
 
 ```python
-DB_PATH = Path.home() / ".swimsql" / "swimsql-dev.db"
+DB_PATH = Path.home() / ".swimsql-dev" / "swimsql-dev.db"
+BACKUP_FOLDER = Path.home() / ".swimsql-dev" / "backups"
 ```
 
-`main()` in `swimsql.py` prints a warning at startup whenever the database filename contains "dev", so you always know which database you are using. **Revert the path before merging.**
+The production values are in the comments above them. SwimSQL prints a warning at startup whenever the database's file name contains "dev". The release commit switches both to production, with the version number; the first commit after a release switches them back.
 
 
 ## Requirements
 
-- Python 3.10 or higher
+- Python 3.10 or higher (developed and tested with 3.12)
 - [tabulate](https://pypi.org/project/tabulate/) - terminal table formatting
 - [odfpy](https://pypi.org/project/odfpy/) - ODS export
 - [openpyxl](https://pypi.org/project/openpyxl/) - XLSX export
+- [cryptography](https://pypi.org/project/cryptography/) - licence key check
 
-All other dependencies (SQLite, etc.) are included in Python's standard library.
+`requirements.txt` pins the exact versions tested together, which every release build uses. cryptography stays at 48.0.1, because later versions no longer run on Intel Macs. All other dependencies (SQLite, etc.) are included in Python's standard library.
 
 
 ## Installation
@@ -316,6 +298,8 @@ Create and activate a virtual environment:
 python3 -m venv .venv
 source .venv/bin/activate
 ```
+
+On Windows: `python -m venv .venv`, then `.venv\Scripts\activate`.
 
 Install runtime dependencies:
 
@@ -379,7 +363,7 @@ Personal bests cover individual disciplines only: relay entries mix team times a
 
 ## Issues
 
-The issues are the author’s own work list. Creating issues and pull requests, and commenting, are limited to collaborators.
+The issues are the author’s own work list, including the known limitations. Creating issues and pull requests, and commenting, are limited to collaborators.
 
 
 ## License
