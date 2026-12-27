@@ -215,16 +215,30 @@ SwimSQL v1.2.0 supports the full set of create, read, update and delete operatio
 
 ## Testing
 
-SwimSQL uses pytest for automated testing of the database layer (`db.py`), which is the most critical module - all data is stored and retrieved there.
+SwimSQL uses pytest. The automated tests cover what could go wrong unnoticed: the database layer, the licence check, and the decisions and side effects of the menus. Menus, prompts and messages are checked by hand, following a written test plan for each release that includes upgrading a copy of a real database.
 
-### What is tested
+Each test runs against its own temporary database and backups folder, so tests never touch real data and cannot affect one another.
+
+### Test files
+
+| File | Tests | What it covers |
+|---|---|---|
+| `test_db.py` | 142 | The database layer (list below) |
+| `test_licence.py` | 49 | Key checking (valid, tampered, forged, another version, malformed), saving and loading the key, trial status, `tools/make_licence_key.py` |
+| `test_cli.py` | 29 | Opening the backups folder, backing up and restoring from the menu, the medal questions when adding and editing |
+| `test_colour.py` | 12 | When colours are on or off (terminal, `NO_COLOR`, Windows console) |
+| `test_swimsql.py` | 11 | Clean exit on Ctrl+C and Ctrl+D, the crash message and error log, clearing the screen |
+| `test_keyserver.py` | 10 | The key exchange makes the same keys as `tools/make_licence_key.py`, and the app accepts them |
+| `test_export.py` | 2 | Both export formats, read back, with the medal under its own header |
+
+### What is tested in the database layer
 
 - **Time conversion** - `cs_to_time()` and `time_to_cs()` including edge cases (zero, invalid format, invalid centiseconds, None input)
 - **Database seeding** - pools, countries, metres and yards disciplines
 - **Repeated initialisation** - running `init_db()` on an existing database adds nothing, as happens on every launch after the first
 - **Schema version** - a new database gets the current version; a missing file reads as version 0; a database from a newer version is refused and left byte for byte unchanged
 - **Upgrades** - a v1.1.0-shaped database is backed up and upgraded with its data intact; new and current databases get no backup; only the missing steps run, in order; a failing step is undone and the database keeps its last completed version
-- **Backup** - the copy is identical to the database, lands in the chosen folder and carries the database's name
+- **Backups and restore** - copies identical to the database, in the backups folder, newest first; restore keeps a safety copy first, refuses a file that is not a SwimSQL database or comes from a newer version, and upgrades an older backup at once
 - **Create and read** - meets, clubs, swimmers, performances (metres and yards)
 - **Update** - every editable field of clubs, swimmers, meets and performances changed and read back, including empty fields given a value and performances moved to a different meet
 - **Delete** - each entry type removed; performance deletion tested with two rows to prove only the selected one is removed
@@ -236,25 +250,28 @@ SwimSQL uses pytest for automated testing of the database layer (`db.py`), which
 - **Relay upgrade** - a v1.1.0 team result and leg merged into one entry (metres and yards); team results, legs and individual swims converted; entries that differ in swimmer, meet, discipline, date or session, or groups that are not exactly one pair, left separate; a failure during the upgrade undone completely
 - **Discipline names** - a new database names the individual metres disciplines with the pool length; the upgrade to schema version 3 gives an older database exactly the same names and leaves relay names unchanged
 - **Points** - stored and retrieved correctly, `None` when not entered
+- **Trial limit** - adding refused at the limit without a licence and allowed with one; editing and deleting still allowed
 - **Medals** - each medal stored, read back, changed and removed (metres and yards); any other value refused, also by an update; the upgrade to schema version 4 keeps existing performances, without a medal; both export formats show the medal under its own header
 - **Swimmer names** - with and without middle name
 - **Data integrity** - foreign key constraints enforced
 - **Relay exclusion** - relay disciplines do not appear in personal bests
 
-Each test runs against its own temporary database, so tests never touch real data and cannot affect one another.
-
 ### Coverage
 
-99 automated tests covering 100% of `db.py` statements.
-
-`cli.py` and `export.py` are verified through manual end-to-end testing. For v1.1.0, the edit and delete flows were tested path by path: every cancellation point, every deletion refusal, and successful edits and deletions in both metres and yards. For v1.2.0, a written test plan covered relay entries, the word search and the discipline names, and the upgrade was rehearsed on a copy of a v1.1.0 database.
+| Module | Statements run by the tests |
+|---|---|
+| `db.py`, `licence.py`, `keyserver/src/licence_key.py` | 100% |
+| `export.py`, `tools/make_licence_key.py` | 96% |
+| `colour.py` | 78% (the Windows console lines cannot run on Linux) |
+| `swimsql.py` | 59% (`main()`: welcome screen and menu, checked by hand) |
+| `cli.py` | 30% (menus and prompts, checked by hand) |
 
 ### Running tests
 
 ```bash
 pytest                                        # run all tests
 pytest -v                                     # verbose output
-pytest --cov=db --cov-report=term-missing     # with coverage report
+pytest --cov=. --cov-report=term-missing      # with coverage report
 ```
 
 
