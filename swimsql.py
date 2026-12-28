@@ -44,6 +44,10 @@ Licensed under the PolyForm Strict License 1.0.0
 Copyright (c) 2026 Michael JJ Martin (https://github.com/2mjlux)
 """
 
+# Shown in yellow, as an important hint, just before the menu
+TIP = """Tip: if a table's lines wrap, widen the window or make the text smaller
+(Ctrl and -, or Ctrl and the mouse wheel; Cmd and - on a Mac)."""
+
 MENU = f"""
 === SwimSQL v{VERSION} ===
   1. Add club
@@ -92,6 +96,8 @@ def main():
         print(colour.green("  A backup of the previous database was saved as:"))
         print(colour.green(f"  {backup_path}"))
         print()
+    print(colour.yellow(TIP))
+    print()
     input("  Press Enter to continue...")
     clear_screen()  # clear again before showing menu
 
