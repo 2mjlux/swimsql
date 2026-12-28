@@ -118,7 +118,7 @@ Relay entries are labelled in the export with the leg number when there is a leg
 ## Licence key and trial
 
 - **Trial:** without a valid key, adding a performance beyond `db.TRIAL_LIMIT` (20) is refused. Everything else keeps working: listing, editing, deleting, exporting and backups.
-- **Key:** a text of the form `SWIMSQL-<payload>.<signature>`. The payload holds the format, the major version (2), the order's transaction ID and the buyer's email address; the signature is Ed25519. Details in [docs/licence-key-format.md](docs/licence-key-format.md).
+- **Key:** a text of the form `SWIMSQL-<payload>.<signature>`. The payload holds the format, the major version (2), the order's transaction ID and the buyer's email address; the signature is Ed25519. Details in [docs/key-format.md](docs/key-format.md).
 - **Check:** `licensing.py` verifies the signature with the public key written in the code, offline, and refuses keys for another major version. A valid key is saved in `licence-key.txt` next to the database and checked again at each start.
 - **Making keys:** buyers get theirs from the key page on swimsql.com, run by `keyserver/` after Paddle confirms the purchase; keys without a sale come from `tools/make_licence_key.py`. Both need the private key, which never enters the repository.
 

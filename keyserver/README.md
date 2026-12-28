@@ -14,7 +14,7 @@ A buyer enters the transaction ID from Paddle's receipt and the email address us
 
 It stores nothing. The same purchase always gives the same key, so a buyer who lost their key can get it again on the same page.
 
-The key format is defined in `docs/licence-key-format.md`. The licence check in the app (`licensing.py`) reads the same format, so both must produce and read exactly the same bytes.
+The key format is defined in `docs/key-format.md`. The licence check in the app (`licensing.py`) reads the same format, so both must produce and read exactly the same bytes.
 
 **Current state:** `src/entry.py` holds a feasibility test. It signs a fixed test payload with a throwaway key and compares the result with the key that `tools/make_licence_key.py` makes from the same inputs. The test passed: Cloudflare's Python produces byte-identical keys. The steps above come next.
 

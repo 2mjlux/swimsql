@@ -5,7 +5,7 @@
 """
 Make a SwimSQL licence key, signed with Valterra's private key, for keys issued
 without a sale: Valterra's own key and test keys. Keys for buyers come from the
-key exchange function. Format: docs/licence-key-format.md.
+key exchange function. Format: docs/key-format.md.
 
 The private key is read from standard input, so it never has to be saved to a
 file. Run it from the repository folder, as a module (-m), so that it finds

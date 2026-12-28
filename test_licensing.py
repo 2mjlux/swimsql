@@ -61,7 +61,7 @@ def refused_with(text):
 
 def test_build_payload_matches_format_document():
     """
-    Guards against the payload drifting from docs/licence-key-format.md:
+    Guards against the payload drifting from docs/key-format.md:
     same bytes and same base64url as the document's example.
     """
     payload = licensing.build_payload(2, ORDER, EMAIL)

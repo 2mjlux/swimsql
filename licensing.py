@@ -4,7 +4,7 @@
 
 """
 Licence keys: checking a key against the format in
-docs/licence-key-format.md.
+docs/key-format.md.
 
 Like db.py, this module never prints and never asks the user anything: it
 returns results or raises InvalidKeyError, whose message is meant for the user.

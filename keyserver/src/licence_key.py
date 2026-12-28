@@ -3,7 +3,7 @@
 # See the LICENSE file or https://polyformproject.org/licenses/strict/1.0.0
 
 """
-Make a licence key for a buyer, in the format of docs/licence-key-format.md.
+Make a licence key for a buyer, in the format of docs/key-format.md.
 
 This is a deliberate copy of a few lines of licensing.py and
 tools/make_licence_key.py: only the files in this folder are uploaded to
