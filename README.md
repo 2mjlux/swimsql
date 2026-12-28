@@ -40,7 +40,7 @@ SwimSQL follows a strict separation of responsibilities across its modules:
 | `countries.py` | SwimSQL's own country list (name, ISO 3166-1 alpha-3 code, World Aquatics code), used by `db.py` to seed the countries table |
 | `cli.py` | All user interaction: menus, prompts, input validation |
 | `export.py` | Export of results to ODS and XLSX formats |
-| `licence.py` | Licence keys: checks a key offline, saves it and reports the trial status |
+| `licensing.py` | Licence keys: checks a key offline, saves it and reports the trial status |
 | `colour.py` | Coloured messages: green, yellow and red, switched off by `NO_COLOR` |
 | `swimsql.py` | Entry point: welcome screen and main menu; exits cleanly on Ctrl+C and logs unexpected errors |
 | `tools/make_licence_key.py` | Makes licence keys issued without a sale (own use, tests) |
@@ -56,7 +56,7 @@ swimsql.py
             │                         │
             │                         ├── countries.py
             │                         │
-            ├────── licence.py ───────┤
+            ├───── licensing.py ──────┤
             │           │             │
             │    licence-key.txt      │
             │                         │
@@ -119,7 +119,7 @@ Relay entries are labelled in the export with the leg number when there is a leg
 
 - **Trial:** without a valid key, adding a performance beyond `db.TRIAL_LIMIT` (20) is refused. Everything else keeps working: listing, editing, deleting, exporting and backups.
 - **Key:** a text of the form `SWIMSQL-<payload>.<signature>`. The payload holds the format, the major version (2), the order's transaction ID and the buyer's email address; the signature is Ed25519. Details in [docs/licence-key-format.md](docs/licence-key-format.md).
-- **Check:** `licence.py` verifies the signature with the public key written in the code, offline, and refuses keys for another major version. A valid key is saved in `licence-key.txt` next to the database and checked again at each start.
+- **Check:** `licensing.py` verifies the signature with the public key written in the code, offline, and refuses keys for another major version. A valid key is saved in `licence-key.txt` next to the database and checked again at each start.
 - **Making keys:** buyers get theirs from the key page on swimsql.com, run by `keyserver/` after Paddle confirms the purchase; keys without a sale come from `tools/make_licence_key.py`. Both need the private key, which never enters the repository.
 
 
@@ -204,7 +204,7 @@ Each test runs against its own temporary database and backups folder, so tests n
 | File | Tests | What it covers |
 |---|---|---|
 | `test_db.py` | 142 | The database layer (list below) |
-| `test_licence.py` | 49 | Key checking (valid, tampered, forged, another version, malformed), saving and loading the key, trial status, `tools/make_licence_key.py` |
+| `test_licensing.py` | 49 | Key checking (valid, tampered, forged, another version, malformed), saving and loading the key, trial status, `tools/make_licence_key.py` |
 | `test_cli.py` | 29 | Opening the backups folder, backing up and restoring from the menu, the medal questions when adding and editing |
 | `test_colour.py` | 12 | When colours are on or off (terminal, `NO_COLOR`, Windows console) |
 | `test_swimsql.py` | 11 | Clean exit on Ctrl+C and Ctrl+D, the crash message and error log, clearing the screen |
@@ -240,7 +240,7 @@ Each test runs against its own temporary database and backups folder, so tests n
 
 | Module | Statements run by the tests |
 |---|---|
-| `db.py`, `licence.py`, `keyserver/src/licence_key.py` | 100% |
+| `db.py`, `licensing.py`, `keyserver/src/licence_key.py` | 100% |
 | `export.py`, `tools/make_licence_key.py` | 96% |
 | `colour.py` | 78% (the Windows console lines cannot run on Linux) |
 | `swimsql.py` | 59% (`main()`: welcome screen and menu, checked by hand) |

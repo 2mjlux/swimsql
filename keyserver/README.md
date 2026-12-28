@@ -14,14 +14,14 @@ A buyer enters the transaction ID from Paddle's receipt and the email address us
 
 It stores nothing. The same purchase always gives the same key, so a buyer who lost their key can get it again on the same page.
 
-The key format is defined in `docs/licence-key-format.md`. The licence check in the app (`licence.py`) reads the same format, so both must produce and read exactly the same bytes.
+The key format is defined in `docs/licence-key-format.md`. The licence check in the app (`licensing.py`) reads the same format, so both must produce and read exactly the same bytes.
 
 **Current state:** `src/entry.py` holds a feasibility test. It signs a fixed test payload with a throwaway key and compares the result with the key that `tools/make_licence_key.py` makes from the same inputs. The test passed: Cloudflare's Python produces byte-identical keys. The steps above come next.
 
 ## How a Python Worker differs from ordinary Python
 
 - **Pyodide.** The code runs in Pyodide, a version of Python compiled to WebAssembly, inside Cloudflare's runtime (workerd), not on an ordinary Python installation. Packages with compiled parts, such as `cryptography`, need a special WebAssembly build, which pywrangler downloads.
-- **Only this folder is uploaded.** Cloudflare receives the files in `src/` and the bundled packages. The Worker therefore cannot import the app's modules (`licence.py`, `db.py`). `src/licence_key.py` is a small copy of the code in `licence.py` and `tools/make_licence_key.py` that makes a key; `test_keyserver.py`, at the root of the repository, fails as soon as the two copies make different keys.
+- **Only this folder is uploaded.** Cloudflare receives the files in `src/` and the bundled packages. The Worker therefore cannot import the app's modules (`licensing.py`, `db.py`). `src/licence_key.py` is a small copy of the code in `licensing.py` and `tools/make_licence_key.py` that makes a key; `test_keyserver.py`, at the root of the repository, fails as soon as the two copies make different keys.
 - **Cloudflare calls the code.** At each visit, Cloudflare calls the `fetch()` method of the class `Default` in `src/entry.py`, with the request. `fetch()` returns the response.
 - **No random numbers during startup.** Cloudflare starts a Worker once, saves a copy of its memory (a memory snapshot) and starts later copies from it. Random numbers drawn during startup would end up in the snapshot and be the same in every copy, so Cloudflare refuses them until a visit is being handled. `cryptography` asks for random numbers when it is first imported, so it is imported inside `fetch()`, never at the top of a file. Imported at the top, it stops the Worker at startup with "Entropy call failed".
 

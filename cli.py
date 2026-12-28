@@ -8,7 +8,7 @@ import sys
 
 import db
 import export
-import licence
+import licensing
 import colour
 from tabulate import tabulate
 from pathlib import Path
@@ -636,7 +636,7 @@ def flow_add_performance():
             )
         )
         print(
-            f"  To add more, buy a licence at {licence.BUY_PAGE}, "
+            f"  To add more, buy a licence at {licensing.BUY_PAGE}, "
             "then choose K in the menu."
         )
         return
@@ -1663,9 +1663,9 @@ def flow_activate_licence():
     """
     print()
     print("--- Activate your licence ---")
-    print(f"  - {licence.status_line(licence.load_saved_key())}")
+    print(f"  - {licensing.status_line(licensing.load_saved_key())}")
     print("  - Your key is checked on this computer. SwimSQL never goes online.")
-    print(f"  - Lost your key? Get it again at {licence.KEY_PAGE}")
+    print(f"  - Lost your key? Get it again at {licensing.KEY_PAGE}")
     print()
     while True:
         text = input("Paste your licence key, or 0 to cancel: ").strip()
@@ -1676,8 +1676,8 @@ def flow_activate_licence():
             print(colour.red("  No key pasted."))
             continue
         try:
-            email = licence.save_key(text)
-        except licence.InvalidKeyError as error:
+            email = licensing.save_key(text)
+        except licensing.InvalidKeyError as error:
             print(colour.red(f"  {error}"))
             continue
         db.licensed = True

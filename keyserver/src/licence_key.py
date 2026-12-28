@@ -5,7 +5,7 @@
 """
 Make a licence key for a buyer, in the format of docs/licence-key-format.md.
 
-This is a deliberate copy of a few lines of licence.py and
+This is a deliberate copy of a few lines of licensing.py and
 tools/make_licence_key.py: only the files in this folder are uploaded to
 Cloudflare, so the Worker cannot import those two. test_keyserver.py checks
 that both make identical keys. A change on one side needs the same change on

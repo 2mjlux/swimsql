@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
 )
 
-import licence
+import licensing
 from keyserver.src import licence_key
 from tools import make_licence_key
 
@@ -39,13 +39,13 @@ def private_key_pem(monkeypatch):
     public_pem = key.public_key().public_bytes(
         Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
     )
-    monkeypatch.setattr(licence, "PUBLIC_KEY_PEM", public_pem)
+    monkeypatch.setattr(licensing, "PUBLIC_KEY_PEM", public_pem)
     return key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
 
 
 @pytest.mark.parametrize("email", EMAILS)
 def test_both_copies_make_the_same_key(private_key_pem, email):
-    fields = (licence.MAJOR_VERSION, ORDER, email)
+    fields = (licensing.MAJOR_VERSION, ORDER, email)
     from_keyserver = licence_key.make_key(private_key_pem, *fields)
     from_tool = make_licence_key.make_key(private_key_pem, *fields)
     assert from_keyserver == from_tool
@@ -53,8 +53,8 @@ def test_both_copies_make_the_same_key(private_key_pem, email):
 
 @pytest.mark.parametrize("email", EMAILS)
 def test_app_accepts_a_key_from_the_keyserver(private_key_pem, email):
-    key = licence_key.make_key(private_key_pem, licence.MAJOR_VERSION, ORDER, email)
-    assert licence.check_key(key) == email
+    key = licence_key.make_key(private_key_pem, licensing.MAJOR_VERSION, ORDER, email)
+    assert licensing.check_key(key) == email
 
 
 @pytest.mark.parametrize(
@@ -63,4 +63,4 @@ def test_app_accepts_a_key_from_the_keyserver(private_key_pem, email):
 )
 def test_empty_field_or_line_break_is_refused(private_key_pem, order, email):
     with pytest.raises(ValueError):
-        licence_key.make_key(private_key_pem, licence.MAJOR_VERSION, order, email)
+        licence_key.make_key(private_key_pem, licensing.MAJOR_VERSION, order, email)

@@ -1,6 +1,6 @@
 # Licence key format
 
-This file defines the SwimSQL licence key, format 1. Two programs must follow it exactly: the key exchange function on swimsql.com, which issues keys, and the licence check in the app (`licence.py`). Both build or read the same bytes, so any change starts here.
+This file defines the SwimSQL licence key, format 1. Two programs must follow it exactly: the key exchange function on swimsql.com, which issues keys, and the licence check in the app (`licensing.py`). Both build or read the same bytes, so any change starts here.
 
 ## Overview
 
@@ -47,7 +47,7 @@ Keys for buyers are issued by the key exchange function. Keys issued without a s
 3. Refuse to issue a key if either value is empty or contains a line feed or carriage return.
 4. Build the payload, sign it with the private key, and join prefix, payload and signature as above.
 
-## Checking a key (app, `licence.py`)
+## Checking a key (app, `licensing.py`)
 
 1. Remove all whitespace (spaces, tabs, line breaks), which copying or saving may add.
 2. **Form:** the text starts with `SWIMSQL-`, the rest contains exactly one `.`, and both parts decode as base64url. Otherwise: not a SwimSQL licence key.

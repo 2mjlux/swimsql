@@ -9,7 +9,7 @@ key exchange function. Format: docs/licence-key-format.md.
 
 The private key is read from standard input, so it never has to be saved to a
 file. Run it from the repository folder, as a module (-m), so that it finds
-licence.py:
+licensing.py:
 
     <command that prints the private key> | python -m tools.make_licence_key \\
         --order valterra-own-use --email you@example.com
@@ -28,7 +28,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 
-import licence
+import licensing
 
 
 def make_key(private_key_pem, major_version, order_reference, email):
@@ -37,13 +37,13 @@ def make_key(private_key_pem, major_version, order_reference, email):
     (PEM bytes).
     """
     private_key = load_pem_private_key(private_key_pem, password=None)
-    payload = licence.build_payload(major_version, order_reference, email)
+    payload = licensing.build_payload(major_version, order_reference, email)
     signature = private_key.sign(payload)
     return (
-        licence.KEY_PREFIX
-        + licence.encode_base64url(payload)
+        licensing.KEY_PREFIX
+        + licensing.encode_base64url(payload)
         + "."
-        + licence.encode_base64url(signature)
+        + licensing.encode_base64url(signature)
     )
 
 
@@ -54,7 +54,7 @@ def belongs_to_app(private_key_pem):
     """
     raw = (Encoding.Raw, PublicFormat.Raw)
     own_public = load_pem_private_key(private_key_pem, password=None).public_key()
-    app_public = load_pem_public_key(licence.PUBLIC_KEY_PEM)
+    app_public = load_pem_public_key(licensing.PUBLIC_KEY_PEM)
     return own_public.public_bytes(*raw) == app_public.public_bytes(*raw)
 
 
@@ -71,8 +71,8 @@ def main():
     parser.add_argument(
         "--major",
         type=int,
-        default=licence.MAJOR_VERSION,
-        help=f"major version (default {licence.MAJOR_VERSION})",
+        default=licensing.MAJOR_VERSION,
+        help=f"major version (default {licensing.MAJOR_VERSION})",
     )
     args = parser.parse_args()
     private_key_pem = sys.stdin.buffer.read()

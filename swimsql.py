@@ -8,7 +8,7 @@ import traceback
 from datetime import datetime
 import db
 import cli
-import licence
+import licensing
 import colour
 
 VERSION = "2.0.0-dev"
@@ -86,10 +86,10 @@ def main():
         print(f"  Database: {db.DB_PATH}\n")
         input("  Press Enter to exit...")
         return
-    email = licence.load_saved_key()
+    email = licensing.load_saved_key()
     db.licensed = email is not None
     print(WELCOME_TITLE)
-    print(f"  {licence.status_line(email)}")
+    print(f"  {licensing.status_line(email)}")
     print(WELCOME)
     if backup_path is not None:
         print(colour.green("  Your database was upgraded for this version of SwimSQL."))

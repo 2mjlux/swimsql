@@ -38,7 +38,7 @@ EXPECTED_KEY = (
 
 
 def encode_base64url(data):
-    """Return data in base64url without padding, as text (as in licence.py)."""
+    """Return data in base64url without padding, as text (as in licensing.py)."""
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 

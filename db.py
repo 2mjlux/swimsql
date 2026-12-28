@@ -45,7 +45,7 @@ TRIAL_LIMIT = 20
 MEDALS = ("gold", "silver", "bronze")
 
 # Whether a valid licence key was found. Set by the app at startup, after the key
-# check (licence.py); False means trial mode.
+# check (licensing.py); False means trial mode.
 licensed = False
 
 
